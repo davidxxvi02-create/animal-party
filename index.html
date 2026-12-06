@@ -59,6 +59,17 @@ label{display:block;font-size:13px;opacity:.7;margin:0 0 6px 4px}
 #beatCtl .beats button.sel{border-color:#ffd166;background:rgba(255,209,102,.2)}
 #beatCtl .beats button:disabled{cursor:default}
 #beatCtl .beats button:disabled:not(.sel){opacity:.45}
+#modeCtl{background:rgba(0,0,0,.2);border-radius:12px;padding:10px;margin-bottom:14px}
+#modeCtl .bhead{margin-bottom:8px}
+#modeCtl .bhead small{opacity:.6;font-size:12px}
+#modeCtl .beats{display:flex;gap:6px}
+#modeCtl .beats button{flex:1;border:2px solid transparent;border-radius:10px;padding:8px 4px;background:rgba(255,255,255,.1);color:#fff;font-size:14px;font-weight:700}
+#modeCtl .beats button small{display:block;font-weight:500;opacity:.6;font-size:11px}
+#modeCtl .beats button.sel{border-color:#ffd166;background:rgba(255,209,102,.2)}
+#modeCtl .beats button:disabled{cursor:default}
+#modeCtl .beats button:disabled:not(.sel){opacity:.45}
+#modeDesc{font-size:12px;opacity:.75;margin-top:8px;line-height:1.35}
+.tile .pts small{display:block;font-size:.45em;letter-spacing:.5px}
 #roundCtl{display:flex;align-items:center;justify-content:space-between;background:rgba(0,0,0,.2);border-radius:12px;padding:8px 10px;margin-bottom:14px}
 #roundCtl .step{display:flex;align-items:center;gap:12px}
 #roundCtl button{width:40px;height:40px;border-radius:10px;border:none;background:rgba(255,255,255,.15);color:#fff;font-size:22px;font-weight:700}
@@ -152,7 +163,7 @@ label{display:block;font-size:13px;opacity:.7;margin:0 0 6px 4px}
       <button id="btnJoin" class="btn blue" style="width:auto;padding:0 22px">Unirse</button>
     </div>
     <div class="how">
-      <b>Cómo se juega:</b> el primero toca un animal. El siguiente repite la cadena y agrega uno más, y así cada turno. Cada animal bien tocado suma <b>+1</b> y agregar uno nuevo suma <b>+3</b>. Si te equivocas o se te acaba el tiempo, pierdes <b>−5</b> y la cadena empieza de nuevo. Cada vez va más rápido y aparecen más animales. ¡Gana quien tenga más puntos cuando se acabe el tiempo! (mínimo 2 jugadores)
+      <b>Cómo se juega:</b> el primero toca un animal. El siguiente repite la cadena y agrega uno más, y así cada turno. Cada animal bien tocado suma <b>+1</b> y agregar uno nuevo suma <b>+3</b>. Si te equivocas o se te acaba el tiempo, pierdes <b>−5</b> y la cadena empieza de nuevo. Cada vez va más rápido y aparecen más animales. ¡Gana quien tenga más puntos cuando se acabe el tiempo! En <b>modo Sincronización</b> además debes copiar el ritmo con que el anterior tocó la cadena. (mínimo 2 jugadores)
     </div>
   </div>
 </section>
@@ -168,6 +179,14 @@ label{display:block;font-size:13px;opacity:.7;margin:0 0 6px 4px}
     <div id="maxCtl">
       <span>Máximo de jugadores</span>
       <div class="step"><button id="maxMinus">−</button><span id="maxVal">4</span><button id="maxPlus">+</button></div>
+    </div>
+    <div id="modeCtl">
+      <div class="bhead"><span>Modo de juego <small id="modeWho"></small></span></div>
+      <div class="beats">
+        <button data-m="normal">🎵 Normal<small>Solo repite la cadena</small></button>
+        <button data-m="sync">🥁 Sincronización<small>Repite también el ritmo</small></button>
+      </div>
+      <div id="modeDesc"></div>
     </div>
     <div id="roundCtl">
       <span>Duración <small id="roundWho" style="opacity:.6;font-size:12px"></small></span>
@@ -239,6 +258,7 @@ const PREFIX = 'cadena-animal-v1-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const MIN_P = 2, MAX_P = 8;
 const MIN_M = 1, MAX_M = 5;                          // minutos por partida
+const SYNC_TOL = .28, SYNC_MIN_TOL = 120;            // modo sincronización: margen ±28 % (mínimo ±120 ms)
 const PTS_HIT = 1, PTS_BONUS = 3, PTS_FAIL = 5;      // +1 por acierto, +3 al agregar, −5 al fallar
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -582,7 +602,7 @@ function createRoom(){
   peer.on('open', id => {
     myId = id;
     S = {code, max:4, phase:'lobby', players:[{id, name, ready:false, alive:true, host:true, connected:true}],
-         seq:[], turn:null, idx:0, unlocked:4, winner:null, busy:false, timerTotal:1, beat:0, mins:2};
+         seq:[], turn:null, idx:0, unlocked:4, winner:null, busy:false, timerTotal:1, beat:0, mins:2, mode:'normal', rhythm:[], cur:[], turnNo:0};
     unbusy(); broadcast();
   });
   peer.on('connection', c => {
@@ -638,6 +658,7 @@ function pub(){
   const o = Object.assign({}, S);
   o.players = S.players.map(p => Object.assign({}, p));
   o.seqLen = S.seq.length; delete o.seq;       // la cadena no se envía: ¡hay que memorizarla!
+  delete o.rhythm; delete o.cur;               // el ritmo tampoco: hay que escucharlo
   o.timeLeft = gameEnd ? Math.max(0, gameEnd - Date.now()) : 0;
   o.timeTotal = S.mins * 60000;
   o.timerMs = hostDeadline ? Math.max(0, hostDeadline - Date.now()) : 0;
@@ -680,6 +701,9 @@ function handle(id, msg){
       if (id === myId && S.phase === 'lobby'){
         S.max = Math.min(MAX_P, Math.max(MIN_P, S.players.length, msg.v|0)); broadcast();
       } return;
+    case 'mode':
+      if (id === myId && S.phase === 'lobby'){ S.mode = msg.v === 'sync' ? 'sync' : 'normal'; broadcast(); }
+      return;
     case 'mins':
       if (id === myId && S.phase === 'lobby'){ S.mins = Math.min(MAX_M, Math.max(MIN_M, msg.v|0)); broadcast(); }
       return;
@@ -690,7 +714,7 @@ function handle(id, msg){
       if (id === myId && S.phase === 'lobby' && S.players.length >= MIN_P && S.players.every(x => x.ready)) startGame();
       return;
     case 'tap':
-      processTap(id, msg.a|0); return;
+      processTap(id, msg.a|0, msg.dt); return;
     case 'lobby':
       if (id === myId && S.phase === 'over') toLobby(); return;
   }
@@ -704,12 +728,12 @@ function dropPlayer(id){
     p.alive = false;                      // ya no recibe turnos
     sendFx({kind:'left', name:p.name});
     if (S.players.filter(x => x.alive).length < 2){ finish(); return; }
-    if (S.turn === id){ clearTimer(); S.seq = []; S.idx = 0; S.busy = true; broadcast(); setTimeout(() => { if (S && S.phase === 'game') nextTurn(id); }, 1200); }
+    if (S.turn === id){ clearTimer(); S.seq = []; S.idx = 0; S.rhythm = []; S.busy = true; broadcast(); setTimeout(() => { if (S && S.phase === 'game') nextTurn(id); }, 1200); }
     else broadcast();
   } else broadcast();
 }
 function startGame(){
-  S.phase = 'game'; S.seq = []; S.idx = 0; S.unlocked = 4; S.winner = null; S.ended = false;
+  S.phase = 'game'; S.seq = []; S.idx = 0; S.unlocked = 4; S.winner = null; S.ended = false; S.rhythm = []; S.cur = [];
   S.players.forEach(p => { p.alive = true; p.score = 0; p.hits = 0; p.fails = 0; p.turns = 0; p.best = 0; });
   gameEnd = 0;
   sendFx({kind:'start', beat:S.beat});
@@ -731,19 +755,43 @@ function nextAlive(fromId){
   return null;
 }
 function startTurn(pid){
-  S.turn = pid; S.idx = 0; S.busy = false;
+  S.turn = pid; S.idx = 0; S.busy = false; S.turnNo = (S.turnNo || 0) + 1; S.cur = [];
   setTimer(tapMs() + 1800);
   broadcast();
 }
-function processTap(id, a){
+// Modo sincronización: tiempo de espera según el ritmo que hay que copiar
+const syncWait = k => {
+  const ref = S.mode === 'sync' && S.rhythm[k - 1];
+  return ref ? Math.max(tapMs(), ref * 1.6 + 400) : tapMs();
+};
+// ¿El intervalo dt (ms) se parece al del jugador anterior? → 'perfect' | 'good' | 'early' | 'late'
+function judge(dt, ref){
+  const tol = Math.max(SYNC_MIN_TOL, ref * SYNC_TOL), err = dt - ref;
+  if (Math.abs(err) <= tol * .4) return 'perfect';
+  if (Math.abs(err) <= tol) return 'good';
+  return err < 0 ? 'early' : 'late';
+}
+function processTap(id, a, dt){
   if (S.phase !== 'game' || S.busy || id !== S.turn) return;
   if (a < 0 || a >= S.unlocked) return;
-  const tp = find(id);
+  const tp = find(id), sync = S.mode === 'sync';
+  dt = Math.max(0, Math.min(10000, +dt || 0));
+  if (S.idx > 0) S.cur.push(dt);                       // intervalos de este turno (para el siguiente)
   if (S.idx < S.seq.length){
     if (S.seq[S.idx] === a){
-      S.idx++; tp.hits++; tp.score += PTS_HIT;
-      sendFx({kind:'tap', a, ok:true, by:id, pts:PTS_HIT});
-      setTimer(S.idx === S.seq.length ? tapMs() + 600 : tapMs());
+      let pts = PTS_HIT, grade = null;
+      if (sync && S.idx > 0 && S.rhythm[S.idx - 1]){
+        grade = judge(dt, S.rhythm[S.idx - 1]);
+        if (grade === 'early' || grade === 'late'){
+          sendFx({kind:'tap', a, ok:false, by:id, offbeat:grade});
+          fail(id, grade === 'early' ? 'se adelantó al ritmo' : 'se atrasó del ritmo');
+          return;
+        }
+        if (grade === 'perfect') pts = PTS_HIT + 1;
+      }
+      S.idx++; tp.hits++; tp.score += pts;
+      sendFx({kind:'tap', a, ok:true, by:id, pts, grade});
+      setTimer(S.idx === S.seq.length ? tapMs() + 600 : syncWait(S.idx));
       broadcast();
     } else {
       sendFx({kind:'tap', a, ok:false, by:id, expected:S.seq[S.idx]});
@@ -751,6 +799,7 @@ function processTap(id, a){
     }
   } else {
     S.seq.push(a); S.idx++; clearTimer(); S.busy = true;
+    S.rhythm = S.cur.slice();                           // el siguiente debe copiar este ritmo
     tp.hits++; tp.score += PTS_HIT + PTS_BONUS; tp.best = Math.max(tp.best, S.seq.length);
     sendFx({kind:'tap', a, ok:true, by:id, added:true, pts:PTS_HIT + PTS_BONUS});
     const L = S.seq.length;
@@ -766,7 +815,7 @@ function fail(id, reason){
   clearTimer(); S.busy = true;
   p.fails++; p.score -= PTS_FAIL;
   sendFx({kind:'fail', id, name:p.name, reason, pts:-PTS_FAIL, chain:S.seq.length});
-  S.seq = []; S.idx = 0;
+  S.seq = []; S.idx = 0; S.rhythm = [];
   broadcast();
   setTimeout(() => { if (S && S.phase === 'game') nextTurn(id); }, 1800);
 }
@@ -828,6 +877,16 @@ function renderLobby(){
   $('#maxCtl').style.display = isHost ? 'flex' : 'none';
   $('#maxMinus').disabled = V.max <= Math.max(MIN_P, V.players.length);
   $('#maxPlus').disabled = V.max >= MAX_P;
+  const vm = V.mode === 'sync' ? 'sync' : 'normal';
+  $('#modeWho').textContent = isHost ? '(tú eliges)' : '(elige el anfitrión)';
+  $('#modeCtl .beats').querySelectorAll('button').forEach(b => {
+    b.classList.toggle('sel', b.dataset.m === vm);
+    b.disabled = !isHost;
+    b.onclick = () => act({t:'mode', v:b.dataset.m});
+  });
+  $('#modeDesc').textContent = vm === 'sync'
+    ? 'Debes repetir la cadena con el mismo ritmo con que la tocó el anterior. Si te adelantas o te atrasas, pierdes. Tocar justo a tiempo da +1 extra.'
+    : 'Repite la cadena en orden a tu propio ritmo y agrega un animal.';
   $('#roundVal').textContent = V.mins + ' min';
   $('#roundWho').textContent = isHost ? '' : '(elige el anfitrión)';
   $('#roundMinus').style.visibility = $('#roundPlus').style.visibility = isHost ? 'visible' : 'hidden';
@@ -894,23 +953,35 @@ function flash(i, cls, ms=260){
   t.classList.remove(cls); void t.offsetWidth; t.classList.add(cls);
   setTimeout(() => t.classList.remove(cls), ms);
 }
+// tiempo entre toques (se mide en el propio dispositivo para que la red no afecte el ritmo)
+let lastTapAt = 0, tapTurnNo = -1;
 function press(i){
   if (!V || V.phase !== 'game' || V.turn !== myId || V.busy) return;
+  const now = performance.now();
+  if (tapTurnNo !== V.turnNo){ tapTurnNo = V.turnNo; lastTapAt = 0; }
+  const dt = lastTapAt ? Math.round(now - lastTapAt) : 0;
+  lastTapAt = now;
   playAnimal(i);
   flash(i, 'flash');
-  act({t:'tap', a:i});
+  act({t:'tap', a:i, dt});
 }
-function floatPts(i, pts){
+const GRADE_TXT = {perfect:'¡Justo!', good:'Bien', early:'¡Temprano!', late:'¡Tarde!'};
+function floatPts(i, pts, label){
   const t = tiles[i]; if (!t) return;
   const s = document.createElement('span'); s.className = 'pts ' + (pts > 0 ? 'up' : 'down');
-  s.textContent = (pts > 0 ? '+' : '') + pts; t.appendChild(s);
+  s.innerHTML = (label ? `<small>${label}</small>` : '') + (pts ? (pts > 0 ? '+' : '') + pts : ''); t.appendChild(s);
   setTimeout(() => s.remove(), 900);
 }
 function onFx(fx){
   if (fx.kind === 'tap'){
     if (fx.ok){
       if (fx.by !== myId){ playAnimal(fx.a); flash(fx.a, 'flash'); }
-      if (fx.pts) floatPts(fx.a, fx.pts);
+      if (fx.pts) floatPts(fx.a, fx.pts, fx.grade ? GRADE_TXT[fx.grade] : '');
+    } else if (fx.offbeat){
+      if (fx.by !== myId) playAnimal(fx.a);
+      flash(fx.a, 'bad', 700); floatPts(fx.a, 0, GRADE_TXT[fx.offbeat]);
+    }
+    if (fx.ok){
       if (fx.added){
         const who = V && V.players.find(p => p.id === fx.by);
         toast(`${fx.by === myId ? 'Agregaste' : (who ? who.name : '') + ' agregó'} ${ANIMALS[fx.a].e} · +${fx.pts}`, 'good', 900);
@@ -946,16 +1017,20 @@ function renderGame(prev){
   const myTurn = V.phase === 'game' && V.turn === myId && !V.busy;
   $('#grid').classList.toggle('waiting', !myTurn);
   $('#turnBox').classList.toggle('mine', myTurn);
-  $('#infoLen').textContent = `Cadena: ${V.seqLen}`;
+  $('#infoLen').textContent = `${V.mode === 'sync' ? '🥁 ' : ''}Cadena: ${V.seqLen}`;
   let txt = '', sub = '';
   if (V.phase === 'game'){
     if (V.turn === myId){
       if (V.seqLen === 0){ txt = '¡Empiezas tú!'; sub = 'Toca cualquier animal'; }
-      else if (V.idx < V.seqLen){ txt = '¡Tu turno! Repite la cadena'; sub = `${V.idx} de ${V.seqLen}`; }
+      else if (V.idx < V.seqLen){
+        txt = V.mode === 'sync' ? '¡Tu turno! Repite con el mismo ritmo' : '¡Tu turno! Repite la cadena';
+        sub = `${V.idx} de ${V.seqLen}`;
+      }
       else { txt = '¡Agrega un animal nuevo!'; sub = 'Toca el que quieras'; }
     } else if (turnP){
       txt = `Turno de ${turnP.name}`;
       sub = V.seqLen === 0 ? 'Elige el primer animal' : V.idx < V.seqLen ? `Repitiendo: ${V.idx} de ${V.seqLen}` : 'Agregando un animal…';
+      if (V.mode === 'sync' && V.seqLen > 0) sub += ' · 👂 escucha el ritmo, te toca copiarlo';
     }
   }
   $('#turnTxt').textContent = txt; $('#turnSub').textContent = sub;
