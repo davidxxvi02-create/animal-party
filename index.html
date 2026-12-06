@@ -59,16 +59,16 @@ label{display:block;font-size:13px;opacity:.7;margin:0 0 6px 4px}
 #beatCtl .beats button.sel{border-color:#ffd166;background:rgba(255,209,102,.2)}
 #beatCtl .beats button:disabled{cursor:default}
 #beatCtl .beats button:disabled:not(.sel){opacity:.45}
-#modeCtl{background:rgba(0,0,0,.2);border-radius:12px;padding:10px;margin-bottom:14px}
-#modeCtl .bhead{margin-bottom:8px}
-#modeCtl .bhead small{opacity:.6;font-size:12px}
-#modeCtl .beats{display:flex;gap:6px}
-#modeCtl .beats button{flex:1;border:2px solid transparent;border-radius:10px;padding:8px 4px;background:rgba(255,255,255,.1);color:#fff;font-size:14px;font-weight:700}
-#modeCtl .beats button small{display:block;font-weight:500;opacity:.6;font-size:11px}
-#modeCtl .beats button.sel{border-color:#ffd166;background:rgba(255,209,102,.2)}
-#modeCtl .beats button:disabled{cursor:default}
-#modeCtl .beats button:disabled:not(.sel){opacity:.45}
-#modeDesc{font-size:12px;opacity:.75;margin-top:8px;line-height:1.35}
+.pick{background:rgba(0,0,0,.2);border-radius:12px;padding:10px;margin-bottom:14px}
+.pick .bhead{margin-bottom:8px}
+.pick .bhead small{opacity:.6;font-size:12px}
+.pick .beats{display:flex;gap:6px}
+.pick .beats button{flex:1;border:2px solid transparent;border-radius:10px;padding:8px 4px;background:rgba(255,255,255,.1);color:#fff;font-size:14px;font-weight:700}
+.pick .beats button small{display:block;font-weight:500;opacity:.6;font-size:11px}
+.pick .beats button.sel{border-color:#ffd166;background:rgba(255,209,102,.2)}
+.pick .beats button:disabled{cursor:default}
+.pick .beats button:disabled:not(.sel){opacity:.45}
+.pick .desc{font-size:12px;opacity:.75;margin-top:8px;line-height:1.35}
 .tile .pts small{display:block;font-size:.45em;letter-spacing:.5px}
 #roundCtl{display:flex;align-items:center;justify-content:space-between;background:rgba(0,0,0,.2);border-radius:12px;padding:8px 10px;margin-bottom:14px}
 #roundCtl .step{display:flex;align-items:center;gap:12px}
@@ -180,13 +180,21 @@ label{display:block;font-size:13px;opacity:.7;margin:0 0 6px 4px}
       <span>Máximo de jugadores</span>
       <div class="step"><button id="maxMinus">−</button><span id="maxVal">4</span><button id="maxPlus">+</button></div>
     </div>
-    <div id="modeCtl">
+    <div id="pubCtl" class="pick">
+      <div class="bhead"><span>Tipo de sala <small id="pubWho"></small></span></div>
+      <div class="beats">
+        <button data-p="0">🔒 Privada<small>Solo con código</small></button>
+        <button data-p="1">🌐 Pública<small>Cualquiera puede entrar</small></button>
+      </div>
+      <div id="pubDesc" class="desc"></div>
+    </div>
+    <div id="modeCtl" class="pick">
       <div class="bhead"><span>Modo de juego <small id="modeWho"></small></span></div>
       <div class="beats">
         <button data-m="normal">🎵 Normal<small>Solo repite la cadena</small></button>
         <button data-m="sync">🥁 Sincronización<small>Repite también el ritmo</small></button>
       </div>
-      <div id="modeDesc"></div>
+      <div id="modeDesc" class="desc"></div>
     </div>
     <div id="roundCtl">
       <span>Duración <small id="roundWho" style="opacity:.6;font-size:12px"></small></span>
@@ -577,6 +585,7 @@ function act(msg){
 }
 function resetNet(){
   clearTimeout(hostTimer); hostDeadline = 0;
+  bots.clear();
   conns.forEach(c => { try{ c.close(); }catch(e){} }); conns.clear();
   if (conn){ try{ conn.close(); }catch(e){} }
   if (peer){ try{ peer.destroy(); }catch(e){} }
@@ -602,8 +611,8 @@ function createRoom(){
   peer.on('open', id => {
     myId = id;
     S = {code, max:4, phase:'lobby', players:[{id, name, ready:false, alive:true, host:true, connected:true}],
-         seq:[], turn:null, idx:0, unlocked:4, winner:null, busy:false, timerTotal:1, beat:0, mins:2, mode:'normal', rhythm:[], cur:[], turnNo:0};
-    unbusy(); broadcast();
+         seq:[], turn:null, idx:0, unlocked:4, winner:null, busy:false, timerTotal:1, beat:0, mins:2, mode:'normal', rhythm:[], cur:[], turnNo:0, pub:false};
+    unbusy(); broadcast(); botLoop();
   });
   peer.on('connection', c => {
     c.on('open', () => conns.set(c.peer, c));
@@ -690,6 +699,9 @@ function handle(id, msg){
     case 'join': {
       const c = conns.get(id);
       if (S.phase !== 'lobby'){ c && c.send({t:'reject', r:'La partida ya empezó'}); setTimeout(() => c && c.close(), 300); return; }
+      if (S.players.length >= S.max && bots.size){              // en sala llena, un jugador de relleno cede su lugar
+        const out = [...bots.keys()].pop(); botLeave(out);
+      }
       if (S.players.length >= S.max){ c && c.send({t:'reject', r:'La sala está llena'}); setTimeout(() => c && c.close(), 300); return; }
       if (p) return;
       S.players.push({id, name:String(msg.name || 'Jugador').slice(0,14), ready:false, alive:true, host:false, connected:true});
@@ -699,7 +711,16 @@ function handle(id, msg){
       if (S.phase === 'lobby' && p){ p.ready = !!msg.v; broadcast(); } return;
     case 'max':
       if (id === myId && S.phase === 'lobby'){
-        S.max = Math.min(MAX_P, Math.max(MIN_P, S.players.length, msg.v|0)); broadcast();
+        S.max = Math.min(MAX_P, Math.max(MIN_P, S.players.length - bots.size, msg.v|0));
+        while (S.players.length > S.max && bots.size) botLeave([...bots.keys()].pop(), true);
+        broadcast();
+      } return;
+    case 'pub':
+      if (id === myId && S.phase === 'lobby'){
+        S.pub = !!msg.v;
+        if (S.pub) nextBotAt = Date.now() + rnd(1500, 4000);
+        else [...bots.keys()].forEach(b => setTimeout(() => botLeave(b), rnd(300, 2500)));
+        broadcast();
       } return;
     case 'mode':
       if (id === myId && S.phase === 'lobby'){ S.mode = msg.v === 'sync' ? 'sync' : 'normal'; broadcast(); }
@@ -758,6 +779,7 @@ function startTurn(pid){
   S.turn = pid; S.idx = 0; S.busy = false; S.turnNo = (S.turnNo || 0) + 1; S.cur = [];
   setTimer(tapMs() + 1800);
   broadcast();
+  if (bots.has(pid)) botTurn(pid, S.turnNo);
 }
 // Modo sincronización: tiempo de espera según el ritmo que hay que copiar
 const syncWait = k => {
@@ -846,6 +868,121 @@ function toLobby(){
   S.phase = 'lobby'; S.seq = []; S.idx = 0; S.turn = null; S.winner = null; S.unlocked = 4; S.busy = false;
   if (S.max < S.players.length) S.max = S.players.length;
   broadcast();
+  bots.forEach((b, id) => {
+    if (Math.random() < .12) setTimeout(() => botLeave(id), rnd(2000, 9000));   // algunos se van después de jugar
+    else botReadyLater(id, 2500, 9000);
+  });
+  nextBotAt = Date.now() + rnd(4000, 10000);
+}
+
+// ---------- sala pública: jugadores de relleno (solo el anfitrión los maneja) ----------
+const FILL_NAMES = [...new Set(`Juancho Santi Mateo Sebas Daniel Andrés Pipe Nico Tomás Samuel Kevin Brandon Alejandro Camilo Felipe Esteban Juli Sara Valentina Sofía Laura Daniela Manuela Isabella Martín Lucas David Miguel Cristian Jhon Stiven Dylan Ángel Emiliano Thiago
+PanConQueso SeñorArepa ElManco PatoConWifi Quesito DonCangrejo MiAbuela PerroComunista GatoEnMoto ArrozConHuevo ChorizoGaláctico Cucharita ElTamal SeñorPapas PolloSinCabeza Aguacate Pepinillo Croqueta Tostadora ElMicroondas Chancleta Pulgoso CebollaTriste Ñoqui DonPepino Salchipapa Frijolito ElSancocho PanQuemado YogurVencido QuesoAzul
+TuPapa NoSoyYo ElAdmin Invitado Anónimo Jugador1 Nadie TuEx ElVerdadero NoMeMires SalDeAqui TeEstoyViendo NoTengoManos LagMental MeDesconecto Reportame SoyUnBot NoEraYo TuVecino ElFantasma NoSeJugar MeInvitaron EraBroma NoTengoSkin SkillIssue SinContexto
+Shadow DarkSoul Ghost Zero Nox Venom Killer Phantom Raven Night Glitch Pixel XxDarkxX Void Frost Eclipse Toxic Hunter Spectre Chaos Reaper Inferno Vortex Neon Silent XxLegendxX
+ElPepe Momazo Papu ElCompa DonComedia XD JAJAJA Bruh Sheesh MiLicenciado ElChad NPC Sigma FanDeShrek BobEsponja ElTio MiPrimero PanaMiguel Tremendo Cine_🚬 ElDelGrupo NadieMeConoce LiteralmenteYo ElQueSobra ElSilencioso ModoGuerra
+Limoncito Menta Kiwi Nube Moka Chispa Copito Pelusa Maní Trufa Coco Bongo Tofu Pipo Kiko Milo Lolo Neko Rulo Bubu Tuki Momo Pochi Choco Fideo
+R4ven xNico iTzKevin DarkX L4st Z3ro K1ng M4ster Tryhard AimBot NoScope Clutch Sweaty Rank1 MVP GodMode Destroyer ProPlayer XxShadow Lethal
+Shrek Homero Bart Patricio Calamardo Perry Mario Luigi Wario Sonic Knuckles Kirby Goku Vegeta Naruto Sasuke Luffy Zoro Batman Joker SpiderMan Deadpool WalterWhite SaulGoodman
+ElParcero ÑeroPremium DonGonorrea ElPaisita PaisaXD ElCosteño ArepaConTodo TintoDoble ElMototaxi ElDeLaEsquina LaMona ElCucho ElMijo ElPatrón DonBerraco Sisas QuiuboPues ElGuaro Chicharrón ElMecato Empanadita ElVeci Ñapa ElMeroMero ParceBot
+Zuki Kiro Rix Kaze Yuki Zeno Luki Mizu Kuro Raku Vex Naru Koda Rumi Aki Tobi Suki Luma Ziro KiroX Miko Renz`.split(/\s+/).map(n => n.replace('_', ' ')))];
+const bots = new Map();          // id → perfil de habilidad
+let nextBotAt = 0, botLoopOn = false;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const gauss = () => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+const fakeId = () => (crypto.randomUUID ? crypto.randomUUID() : 'p' + Math.random().toString(16).slice(2) + Date.now().toString(16));
+
+function makeProfile(){
+  const skill = Math.min(.97, Math.max(.2, rnd(.2, .95) + gauss() * .05));
+  return {
+    skill,
+    react: rnd(550, 1100) + (1 - skill) * 500,          // cuánto tarda en reaccionar al empezar su turno
+    gap: rnd(330, 560) + (1 - skill) * 140,             // su ritmo natural entre toques
+    jitter: .07 + (1 - skill) * .13,                    // qué tan irregular es
+    mem: 3 + skill * 13 + gauss() * 1.2,                // hasta qué largo de cadena recuerda cómodo
+    base: .004 + (1 - skill) * .022,                    // error de dedo por toque
+    syncSd: .05 + (1 - skill) * .12,                    // precisión copiando un ritmo
+    fav: Math.floor(Math.random() * 4),                 // animal favorito para agregar
+  };
+}
+function botJoin(){
+  const used = new Set(S.players.map(p => p.name.toLowerCase()));
+  const pool = FILL_NAMES.filter(n => !used.has(n.toLowerCase()));
+  const name = pool[Math.floor(Math.random() * pool.length)] || ('Jugador ' + Math.floor(rnd(10, 99)));
+  const id = fakeId();
+  bots.set(id, makeProfile());
+  S.players.push({id, name, ready:false, alive:true, host:false, connected:true});
+  broadcast();
+  botReadyLater(id, 1500, 7000);
+}
+function botReadyLater(id, a, b){
+  setTimeout(() => {
+    if (!S || S.phase !== 'lobby' || !bots.has(id)) return;
+    const p = find(id); if (!p || p.ready) return;
+    p.ready = true; broadcast();
+  }, rnd(a, b));
+}
+function botLeave(id, quiet){
+  if (!S || !bots.has(id)) return;
+  if (S.phase !== 'lobby' || id === myId) return;      // nadie abandona en plena partida
+  bots.delete(id);
+  S.players = S.players.filter(p => p.id !== id);
+  if (!quiet) broadcast();
+}
+function botLoop(){
+  if (botLoopOn) return; botLoopOn = true;
+  const tick = () => {
+    if (!S || !isHost){ botLoopOn = false; bots.clear(); return; }
+    if (S.pub && S.phase === 'lobby' && S.players.length < S.max && Date.now() >= nextBotAt){
+      botJoin();
+      nextBotAt = Date.now() + rnd(2500, 9000);
+    }
+    setTimeout(tick, 700);
+  };
+  tick();
+}
+// Un turno jugado "a mano": reacción, ritmo propio con variaciones, dudas y errores según la habilidad.
+async function botTurn(id, tn){
+  const b = bots.get(id); if (!b) return;
+  const alive = () => S && S.phase === 'game' && !S.ended && S.turn === id && S.turnNo === tn && !S.busy && bots.has(id);
+  const seq = S.seq.slice(), rh = S.rhythm.slice(), sync = S.mode === 'sync', L = seq.length;
+  let last = 0;
+  const tap = a => { const now = performance.now(); const dt = last ? Math.round(now - last) : 0; last = now; processTap(id, a, dt); };
+  const speedUp = 1 - Math.min(.25, L * .012);           // con cadenas largas se apura un poco
+  await sleep(b.react * rnd(.8, 1.25));
+  for (let k = 0; k < L; k++){
+    if (!alive()) return;
+    if (k > 0){
+      let g;
+      if (sync && rh[k - 1]) g = rh[k - 1] * (1 + gauss() * b.syncSd) * .92 + b.gap * .08;
+      else {
+        g = b.gap * speedUp * (1 + gauss() * b.jitter);
+        if (k > b.mem * .7 && Math.random() < .12) g += rnd(250, 900);   // se queda pensando
+      }
+      await sleep(Math.max(120, g));
+      if (!alive()) return;
+    }
+    const errP = b.base + Math.max(0, k + 1 - b.mem) * .06 + (L > b.mem ? .01 : 0);
+    if (Math.random() < errP){
+      if (Math.random() < .2) return;                     // se bloquea y se le acaba el tiempo
+      const nb = [seq[k + 1], seq[k - 1]].filter(x => x != null && x !== seq[k]);
+      let wrong = nb.length && Math.random() < .55 ? nb[Math.floor(Math.random() * nb.length)] : Math.floor(Math.random() * S.unlocked);
+      if (wrong === seq[k]) wrong = (seq[k] + 1 + Math.floor(Math.random() * (S.unlocked - 1))) % S.unlocked;
+      tap(wrong); return;
+    }
+    tap(seq[k]);
+  }
+  if (!alive()) return;
+  await sleep(L ? b.gap * rnd(.9, 1.8) : 0);              // elige qué animal agregar
+  if (!alive()) return;
+  const r = Math.random(), U = S.unlocked;
+  let add;
+  if (U > 4 && r < .35) add = 4 + Math.floor(Math.random() * (U - 4));   // le gustan los nuevos
+  else if (r < .55) add = b.fav % U;
+  else if (L && r < .65) add = seq[L - 1];
+  else add = Math.floor(Math.random() * U);
+  tap(add);
 }
 
 // ---------- vista (todos) ----------
@@ -875,8 +1012,18 @@ function renderLobby(){
   $('#count').textContent = `${V.players.length}/${V.max}`;
   $('#maxVal').textContent = V.max;
   $('#maxCtl').style.display = isHost ? 'flex' : 'none';
-  $('#maxMinus').disabled = V.max <= Math.max(MIN_P, V.players.length);
+  $('#maxMinus').disabled = V.max <= Math.max(MIN_P, V.players.length - (isHost ? bots.size : 0));
   $('#maxPlus').disabled = V.max >= MAX_P;
+  const vp = V.pub ? '1' : '0';
+  $('#pubWho').textContent = isHost ? '(tú eliges)' : '(elige el anfitrión)';
+  $('#pubCtl .beats').querySelectorAll('button').forEach(b => {
+    b.classList.toggle('sel', b.dataset.p === vp);
+    b.disabled = !isHost;
+    b.onclick = () => act({t:'pub', v:b.dataset.p === '1'});
+  });
+  $('#pubDesc').textContent = V.pub
+    ? 'Sala abierta: pueden entrar jugadores que estén buscando partida. Tus amigos igual entran con el código.'
+    : 'Solo entra quien tenga el código de la sala.';
   const vm = V.mode === 'sync' ? 'sync' : 'normal';
   $('#modeWho').textContent = isHost ? '(tú eliges)' : '(elige el anfitrión)';
   $('#modeCtl .beats').querySelectorAll('button').forEach(b => {
