@@ -176,6 +176,7 @@ label{display:block;font-size:13px;opacity:.7;margin:0 0 6px 4px}
 .chip{flex:none;padding:6px 11px;border-radius:999px;background:rgba(255,255,255,.09);font-size:13px;white-space:nowrap;border:2px solid transparent}
 .chip.turn{border-color:#ffd166;background:rgba(255,209,102,.2)}
 .chip.dead{opacity:.4;text-decoration:line-through}
+.chip.spect{opacity:.55}
 .chip.tmA{background:rgba(255,93,108,.22)}.chip.tmB{background:rgba(77,171,247,.22)}
 .chip.tmA.turn,.chip.tmB.turn{border-color:#ffd166}
 .teamTag{flex:none;padding:6px 10px;border-radius:999px;font-size:13px;font-weight:900;color:#fff}
@@ -185,13 +186,13 @@ label{display:block;font-size:13px;opacity:.7;margin:0 0 6px 4px}
 #typeCtl .beats{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:6px}
 #spectBar,#otBar{display:none;width:100%;max-width:900px;text-align:center;font-weight:800;font-size:13px;padding:6px 10px;border-radius:10px}
 body.spectating #spectBar{display:block;background:rgba(0,0,0,.35)}
-#otBar:not(:empty){display:block;background:rgba(230,57,70,.35);animation:otPulse .8s ease-in-out infinite alternate}
+#otBar:not(:empty){display:block;background:rgba(230,57,70,.2);font-size:12px;padding:4px 10px}
 @keyframes otPulse{to{background:rgba(230,57,70,.6)}}
 body.spectating #grid{opacity:.55}
-.otBig{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;animation:otIn 2.6s ease forwards}
-.otBig b{font-size:min(14vw,96px);font-weight:900;color:#fff;text-shadow:0 0 30px #e63946,0 6px 0 #8b1e2b;letter-spacing:.02em}
-.otBig small{font-size:16px;font-weight:700;margin-top:8px;opacity:.9}
-@keyframes otIn{0%{opacity:0;transform:scale(2)}12%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:scale(.9)}}
+.otBig{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;animation:otIn 1.3s ease forwards}
+.otBig b{font-size:min(11vw,72px);font-weight:900;color:#fff;text-shadow:0 0 24px rgba(230,57,70,.8),0 5px 0 rgba(139,30,43,.7);letter-spacing:.02em}
+.otBig small{font-size:14px;font-weight:700;margin-top:6px;opacity:.85}
+@keyframes otIn{0%{opacity:0;transform:scale(1.6)}15%{opacity:.7;transform:scale(1)}65%{opacity:.7}100%{opacity:0;transform:scale(.95)}}
 .tile.shuf{animation:shufIn .3s ease-out}
 @keyframes shufIn{from{transform:scale(.6);opacity:.3}to{transform:none;opacity:1}}
 #grid{flex:1;width:100%;max-width:900px;display:grid;gap:10px;min-height:0;--fs:60px}
@@ -1486,7 +1487,7 @@ function handle(id, msg){
       const np = {id, name:String(msg.name || 'Jugador').slice(0,14), ready:false, alive:true, host:false, connected:true, cos:cleanCos(msg.cos)};
       if (S.phase === 'game') midJoinSetup(np);                        // entra a mitad de partida
       S.players.push(np);
-      if (S.phase === 'game') sendFx({kind:'joined', name:np.name}); else lobbyMsg(`🙌 ${np.name} entró`);
+      if (S.phase === 'game') sendFx({kind:'joined', name:np.name, id:np.id, spect:!!np.spect}); else lobbyMsg(`🙌 ${np.name} entró`);
       broadcast(); return;
     }
     case 'ready':
@@ -2850,7 +2851,8 @@ function onFx(fx){
     endCinematic(() => showResults(fx), fx.type === 'elim' && fx.results[0] && fx.results[0].place === 1 && !fx.overtime ? `¡${fx.results[0].name} es el último en pie!`
       : fx.overtime ? '¡Terminó el tiempo extra!' : '¡Se acabó el tiempo!');
   } else if (fx.kind === 'joined'){
-    toast(`🙌 ${fx.name} se unió a la partida`, 'good', 1800);
+    if (fx.spect) toast(fx.id === myId ? '👀 La partida de eliminación ya empezó: entras a mirar y juegas en la próxima' : `👀 ${fx.name} entró a mirar`, fx.id === myId ? '' : 'good', fx.id === myId ? 3500 : 1800);
+    else toast(`🙌 ${fx.name} se unió a la partida`, 'good', 1800);
   } else if (fx.kind === 'start'){
     gotStartFx = true;
     $('#overOv').classList.remove('show');
@@ -2870,7 +2872,7 @@ function renderGame(prev){
   setTxt($('#infoLen'), `${diffOf(V).icon} ${ty.icon} ${V.mode === 'sync' ? '🥁 ' : ''}Cadena: ${V.seqLen}`);
   const spect = V.phase === 'game' && me && !me.alive;
   document.body.classList.toggle('spectating', !!spect);
-  setTxt($('#spectBar'), spect ? (me.out ? '☠️ Eliminado · estás mirando la partida (sal con 🚪 cuando quieras)' : '👀 Estás mirando la partida') : '');
+  setTxt($('#spectBar'), spect ? (me.out ? '☠️ Eliminado · estás mirando la partida (sal con 🚪 cuando quieras)' : me.spect && V.type === 'elim' ? '👀 Entraste con la partida empezada: miras esta y juegas la próxima' : '👀 Estás mirando la partida') : '');
   let txt = '', sub = '';
   if (V.phase === 'game'){
     if (V.turn === myId){
@@ -2887,7 +2889,7 @@ function renderGame(prev){
     }
   }
   setTxt($('#turnTxt'), txt); setTxt($('#turnSub'), sub);
-  const chip = p => `<span class="chip ${p.id === V.turn ? 'turn' : ''} ${p.alive ? '' : 'dead'} ${p.team ? 'tm' + p.team : ''}">${esc(p.name)}${p.id === myId ? ' (tú)' : ''} <b>${p.score || 0}</b></span>`;
+  const chip = p => `<span class="chip ${p.id === V.turn ? 'turn' : ''} ${p.alive ? '' : p.spect && !p.out ? 'spect' : 'dead'} ${p.team ? 'tm' + p.team : ''}">${p.spect && !p.out ? '👀 ' : ''}${esc(p.name)}${p.id === myId ? ' (tú)' : ''} <b>${p.score || 0}</b></span>`;
   const shown = V.players.filter(p => p.connected !== false || p.score || p.hits);
   if (typeOf(V) === 'teams' && V.phase === 'game'){
     setHTML($('#strip'), ['A', 'B'].map(t => {
@@ -2905,7 +2907,7 @@ function renderGame(prev){
 function overtimeFx(names){
   const el = document.createElement('div'); el.className = 'otBig';
   el.innerHTML = `<b>¡TIEMPO EXTRA!</b><small>${names.length ? 'Faltan: ' + names.map(esc).join(', ') : ''}</small>`;
-  document.body.appendChild(el); setTimeout(() => el.remove(), 2600);
+  document.body.appendChild(el); setTimeout(() => el.remove(), 1300);
   try{
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
     const c = actx, t = c.currentTime + .02;
