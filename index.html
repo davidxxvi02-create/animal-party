@@ -84,6 +84,24 @@ label{display:block;font-size:13px;opacity:.7;margin:0 0 6px 4px}
 @keyframes hurry{to{transform:scale(1.15)}}
 #muteBtn{border:none;border-radius:999px;padding:4px 10px;background:rgba(255,255,255,.12);color:#fff;font-size:12px}
 #countOv{background:rgba(10,7,25,.88);z-index:40}
+#endOv{z-index:45;background:radial-gradient(circle at 50% 45%,rgba(55,28,105,.94),rgba(8,5,20,.98) 70%);flex-direction:column;overflow:hidden;opacity:0;transition:opacity .45s ease}
+#endOv.show{opacity:1}
+#endOv.out{opacity:0}
+#endWord{display:flex;gap:.08em;font-size:min(34vw,190px);font-weight:900;letter-spacing:.02em;line-height:1;color:#ffd166;text-shadow:0 0 30px rgba(255,209,102,.55),0 8px 0 #b5651d,0 14px 30px rgba(0,0,0,.6)}
+#endWord span{opacity:0;transform:translateY(-120%) scale(1.6) rotate(-8deg)}
+#endWord span.in{animation:finDrop .38s cubic-bezier(.2,1.6,.4,1) forwards}
+#endWord.boom{animation:finBoom .7s ease-out}
+#endSub{margin-top:18px;font-size:clamp(16px,4.5vw,22px);font-weight:700;opacity:0;transition:opacity .6s ease;color:#fff}
+#endSub.in{opacity:.9}
+#endOv.shake{animation:shake .45s ease-out}
+.endBurst{position:absolute;left:50%;top:45%;font-size:clamp(28px,8vw,46px);pointer-events:none;animation:burst 1.8s cubic-bezier(.15,.7,.3,1) forwards}
+.endFlash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.endFlash.go{animation:flash .5s ease-out}
+@keyframes finDrop{to{opacity:1;transform:none}}
+@keyframes finBoom{0%{transform:scale(1)}18%{transform:scale(1.28)}45%{transform:scale(.95)}100%{transform:scale(1)}}
+@keyframes shake{0%,100%{transform:none}20%{transform:translate(-8px,4px)}40%{transform:translate(7px,-5px)}60%{transform:translate(-5px,3px)}80%{transform:translate(3px,-2px)}}
+@keyframes burst{0%{opacity:1;transform:translate(-50%,-50%) scale(.3)}70%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) scale(1.2) rotate(var(--r))}}
+@keyframes flash{0%{opacity:.55}100%{opacity:0}}
 .countBox{display:flex;flex-direction:column;align-items:center;gap:6px}
 #sticks .stk{transition:transform .07s ease-out;transform-box:view-box}
 #sticks .stk.l{transform-origin:40.5px 160px;transform:rotate(34deg)}
@@ -232,6 +250,12 @@ label{display:block;font-size:13px;opacity:.7;margin:0 0 6px 4px}
     </svg>
     <div id="countNum"></div>
   </div>
+</div>
+
+<div id="endOv" class="ov">
+  <div class="endFlash"></div>
+  <div id="endWord"><span>F</span><span>I</span><span>N</span></div>
+  <div id="endSub">¡Se acabó el tiempo!</div>
 </div>
 
 <div id="overOv" class="ov"><div class="card">
@@ -536,6 +560,83 @@ function setMuted(m){
 function updateMusicBtns(){
   const b = document.getElementById('muteBtn'); if (b) b.textContent = musicMuted ? '🔇 Música' : '🔊 Música';
   const p = document.getElementById('beatPrev'); if (p) p.textContent = music.on && music.stopAt ? '■ Detener' : '▶ Escuchar';
+}
+// ---------- final de la partida: cinemática "FIN" + cierre musical (redoble → acorde final) ----------
+const END_MS = 4600;
+function finaleSound(){
+  try{
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+  }catch(e){ return 0; }
+  const c = actx, t0 = c.currentTime + .05, roll = 1.45, hit = t0 + roll;
+  const out = c.createGain(); out.gain.value = .55; out.connect(c.destination);
+  // reverberación de sala de concierto
+  const ir = c.createBuffer(2, c.sampleRate * 2.6, c.sampleRate);
+  for (let ch = 0; ch < 2; ch++){ const d = ir.getChannelData(ch); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3.2); }
+  const rev = c.createConvolver(); rev.buffer = ir;
+  const wet = c.createGain(); wet.gain.value = .45; rev.connect(wet).connect(out);
+  const bus = c.createGain(); bus.connect(out); bus.connect(rev);
+  // redoble que crece y acelera
+  for (let x = 0; x < 1; ){
+    const t = t0 + x * roll;
+    drumSnare(c, t, bus, .18 + .75 * x * x);
+    x += .055 - .03 * x;
+  }
+  [[.62, 200], [.74, 170], [.86, 140], [.93, 110]].forEach(([p, f]) => drumTom(c, t0 + p * roll, bus, f));
+  drumNoise(c, t0, bus, 'highpass', 6000, roll, .05);
+  // pa-pa... ¡PAAAM!
+  drumKick(c, hit - .3, bus); drumSnare(c, hit - .3, bus, .9);
+  drumKick(c, hit - .15, bus); drumSnare(c, hit - .15, bus, .9);
+  drumKick(c, hit, bus); drumKick(c, hit + .01, bus);
+  drumNoise(c, hit, bus, 'highpass', 3500, 2.8, .45);                   // platillo largo
+  const boom = c.createOscillator(), bg = c.createGain();               // timbal grave
+  boom.frequency.setValueAtTime(70, hit); boom.frequency.exponentialRampToValueAtTime(42, hit + 1.5);
+  bg.gain.setValueAtTime(.9, hit); bg.gain.exponentialRampToValueAtTime(.001, hit + 2);
+  boom.connect(bg).connect(bus); boom.start(hit); boom.stop(hit + 2.1);
+  // acorde final de metales (Do mayor) que se apaga lento
+  [65.41, 130.81, 164.81, 196, 261.63, 329.63, 392, 523.25].forEach((f, k) => {
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(500, hit); lp.frequency.linearRampToValueAtTime(2600, hit + .06); lp.frequency.exponentialRampToValueAtTime(700, hit + 2.8);
+    const g = c.createGain(), v = k === 0 ? .1 : .055;
+    g.gain.setValueAtTime(0, hit); g.gain.linearRampToValueAtTime(v, hit + .03);
+    g.gain.setTargetAtTime(v * .55, hit + .05, .25); g.gain.setTargetAtTime(0, hit + 1.4, .55);
+    lp.connect(g).connect(bus);
+    [-6, 6].forEach(cents => {
+      const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = cents;
+      const vib = c.createOscillator(), vg = c.createGain(); vib.frequency.value = 5.2; vg.gain.value = 5;
+      vib.connect(vg).connect(o.detune);
+      o.connect(lp); o.start(hit); vib.start(hit); o.stop(hit + 4.2); vib.stop(hit + 4.2);
+    });
+  });
+  setTimeout(() => out.disconnect(), (roll + 4.6) * 1000);
+  return roll * 1000;
+}
+function endCinematic(done){
+  const ov = $('#endOv'), word = $('#endWord'), sub = $('#endSub'), flash = ov.querySelector('.endFlash');
+  const letters = [...word.children];
+  ov.querySelectorAll('.endBurst').forEach(e => e.remove());
+  letters.forEach(l => l.classList.remove('in')); word.classList.remove('boom'); sub.classList.remove('in');
+  ov.classList.remove('out', 'shake'); flash.classList.remove('go');
+  musicStop(true);
+  const hitMs = finaleSound() || 1450;
+  ov.classList.add('show'); void ov.offsetWidth;
+  letters.forEach((l, i) => setTimeout(() => l.classList.add('in'), 150 + i * (hitMs - 450) / 3));
+  setTimeout(() => {
+    for (let i = 0; i < 4; i++) playAnimal(i);                 // los animales cantan el acorde final
+    word.classList.add('boom'); ov.classList.add('shake'); flash.classList.add('go');
+    try{ navigator.vibrate && navigator.vibrate(120); }catch(e){}
+    const n = Math.min(ANIMALS.length, V && V.unlocked || 4) || 4;
+    for (let k = 0; k < 14; k++){
+      const s = document.createElement('span'), ang = k / 14 * Math.PI * 2 + Math.random() * .3, d = 140 + Math.random() * 160;
+      s.className = 'endBurst'; s.textContent = ANIMALS[k % n].e || '🎉';
+      s.style.setProperty('--x', Math.cos(ang) * d + 'px'); s.style.setProperty('--y', Math.sin(ang) * d + 'px');
+      s.style.setProperty('--r', (Math.random() * 360 - 180) + 'deg');
+      ov.appendChild(s);
+    }
+    setTimeout(() => sub.classList.add('in'), 350);
+  }, hitMs);
+  setTimeout(() => { ov.classList.add('out'); done && done(); }, END_MS - 500);
+  setTimeout(() => ov.classList.remove('show', 'out'), END_MS);
 }
 // cuenta de entrada con baquetas
 function stickClick(t, accent){
@@ -860,7 +961,7 @@ function finish(){
   S.turn = null; S.busy = true;
   sendFx({kind:'results', results, mins:S.mins});
   broadcast();
-  setTimeout(() => { if (S && S.phase === 'game') toLobby(); }, 1400);
+  setTimeout(() => { if (S && S.phase === 'game') toLobby(); }, END_MS + 400);   // tras la cinemática de FIN
 }
 function toLobby(){
   S.players = S.players.filter(p => p.connected);
@@ -876,16 +977,70 @@ function toLobby(){
 }
 
 // ---------- sala pública: jugadores de relleno (solo el anfitrión los maneja) ----------
-const FILL_NAMES = [...new Set(`Juancho Santi Mateo Sebas Daniel Andrés Pipe Nico Tomás Samuel Kevin Brandon Alejandro Camilo Felipe Esteban Juli Sara Valentina Sofía Laura Daniela Manuela Isabella Martín Lucas David Miguel Cristian Jhon Stiven Dylan Ángel Emiliano Thiago
-PanConQueso SeñorArepa ElManco PatoConWifi Quesito DonCangrejo MiAbuela PerroComunista GatoEnMoto ArrozConHuevo ChorizoGaláctico Cucharita ElTamal SeñorPapas PolloSinCabeza Aguacate Pepinillo Croqueta Tostadora ElMicroondas Chancleta Pulgoso CebollaTriste Ñoqui DonPepino Salchipapa Frijolito ElSancocho PanQuemado YogurVencido QuesoAzul
-TuPapa NoSoyYo ElAdmin Invitado Anónimo Jugador1 Nadie TuEx ElVerdadero NoMeMires SalDeAqui TeEstoyViendo NoTengoManos LagMental MeDesconecto Reportame SoyUnBot NoEraYo TuVecino ElFantasma NoSeJugar MeInvitaron EraBroma NoTengoSkin SkillIssue SinContexto
-Shadow DarkSoul Ghost Zero Nox Venom Killer Phantom Raven Night Glitch Pixel XxDarkxX Void Frost Eclipse Toxic Hunter Spectre Chaos Reaper Inferno Vortex Neon Silent XxLegendxX
-ElPepe Momazo Papu ElCompa DonComedia XD JAJAJA Bruh Sheesh MiLicenciado ElChad NPC Sigma FanDeShrek BobEsponja ElTio MiPrimero PanaMiguel Tremendo Cine_🚬 ElDelGrupo NadieMeConoce LiteralmenteYo ElQueSobra ElSilencioso ModoGuerra
-Limoncito Menta Kiwi Nube Moka Chispa Copito Pelusa Maní Trufa Coco Bongo Tofu Pipo Kiko Milo Lolo Neko Rulo Bubu Tuki Momo Pochi Choco Fideo
-R4ven xNico iTzKevin DarkX L4st Z3ro K1ng M4ster Tryhard AimBot NoScope Clutch Sweaty Rank1 MVP GodMode Destroyer ProPlayer XxShadow Lethal
-Shrek Homero Bart Patricio Calamardo Perry Mario Luigi Wario Sonic Knuckles Kirby Goku Vegeta Naruto Sasuke Luffy Zoro Batman Joker SpiderMan Deadpool WalterWhite SaulGoodman
-ElParcero ÑeroPremium DonGonorrea ElPaisita PaisaXD ElCosteño ArepaConTodo TintoDoble ElMototaxi ElDeLaEsquina LaMona ElCucho ElMijo ElPatrón DonBerraco Sisas QuiuboPues ElGuaro Chicharrón ElMecato Empanadita ElVeci Ñapa ElMeroMero ParceBot
-Zuki Kiro Rix Kaze Yuki Zeno Luki Mizu Kuro Raku Vex Naru Koda Rumi Aki Tobi Suki Luma Ziro KiroX Miko Renz`.split(/\s+/).map(n => n.replace('_', ' ')))];
+// Nombres que parecen de gente real: nombres comunes (hombres y mujeres), apodos, números,
+// mayúsculas/minúsculas al azar, fans de youtubers y algunos chistosos de la lista.
+const W = s => s.split(/\s+/).filter(Boolean);
+const NM = {
+  m: W('Juan Juancho Santiago Santi Mateo Sebastián Sebas Daniel Andrés Felipe Pipe Nicolás Nico Tomás Samuel Kevin Brandon Alejandro Alejo Camilo Esteban Martín Lucas David Miguel Cristian Jhon Stiven Dylan Ángel Emiliano Thiago Jhonatan Duvan Yeison Brayan Julián Diego Carlos Andrésito Mauro Simón Jacobo Emmanuel Maxi Joaco Iker Leo Gael Benja Luis Fercho Jose Manu'),
+  f: W('Sara Valentina Vale Sofía Sofi Laura Daniela Dani Manuela Manu Isabella Isa Mariana Luciana Gabriela Gaby Camila Cami Juliana Juli Paula Natalia Nata Antonella Salomé Mía Ximena Valeria Emily Aleja Karen Tatiana Lina Angie Melany Dayana Luna Abril Martina Majo Mafe Caro Andrea Nicol Sharon Yuli Pao'),
+  apell: W('Gómez Rodríguez López Martínez García Pérez Rojas Ramírez Torres Díaz Vargas Moreno Castro Ortiz Muñoz Herrera Ríos Cardona Restrepo Ospina Giraldo Salazar Mejía Zapata'),
+  yt: W('ibai auron rubius fernanfloo mikecrack vegetta777 willyrex luisito dalas spreen elded quackity juansguarnizo karchez westcol aroyitt mrbeast germangarmendia elmariana robleis tiogamer'),
+  ytPat: [y => y + '_fan', y => 'fan_de_' + y, y => y + 'lover', y => 'team' + y, y => y + num(), y => 'soy_de_' + y, y => y + 'TV', y => 'el' + y + 'xd'],
+  word: W('limon menta kiwi nube moka chispa copito pelusa mani trufa coco tofu fideo gomita arepa tinto panela mango lulo churro gato perrito panda zorro lobo pollito frijol aguacate burbuja galleta pixel glitch neon frost shadow ghost raven sky star moon sol rayo'),
+  list: W('PanConQueso SeñorArepa PatoConWifi Quesito DonCangrejo GatoEnMoto ArrozConHuevo Cucharita ElTamal SeñorPapas Croqueta Chancleta CebollaTriste DonPepino Salchipapa Frijolito PanQuemado YogurVencido TuVecino NoEraYo ElFantasma NoSeJugar MeInvitaron EraBroma SkillIssue SinContexto LagMental TeEstoyViendo Momazo Papu ElCompa Bruh Sheesh ElChad FanDeShrek ElTio Tremendo ElDelGrupo LiteralmenteYo ModoGuerra R4ven xNico iTzKevin L4st Z3ro K1ng NoScope Clutch Shrek Homero Patricio Calamardo Perry Goku Luffy Zoro WalterWhite ElParcero ÑeroPremium ElPaisita PaisaXD ElCosteño ArepaConTodo TintoDoble LaMona ElCucho ElMijo DonBerraco QuiuboPues Chicharrón Empanadita ElVeci Ñapa ElMeroMero Zuki Kiro Kaze Yuki Mizu Kuro Koda Rumi Tobi Luma Miko'),
+};
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const chance = p => Math.random() < p;
+function num(){
+  return pick([
+    () => String(2005 + Math.floor(Math.random() * 10)),            // año
+    () => String(Math.floor(Math.random() * 90) + 10),               // 2 cifras
+    () => String(Math.floor(Math.random() * 9) + 1),
+    () => pick(['777', '123', '69', '10', '07', '23', '99', '420', '01', '22', '3000', '666', '13']),
+  ])();
+}
+const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function caseStyle(s){
+  const r = Math.random();
+  if (r < .42) return s.toLowerCase();
+  if (r < .47) return s.toUpperCase();
+  if (r < .50) return [...s].map((c, i) => i % 2 ? c.toUpperCase() : c.toLowerCase()).join('');
+  return s;
+}
+function personName(){
+  const g = chance(.5) ? 'm' : 'f';
+  let n = pick(NM[g]);
+  const r = Math.random();
+  if (r < .22) n = n;                                                // solo el nombre
+  else if (r < .36) n = n + ' ' + pick(NM.apell);                    // nombre y apellido
+  else if (r < .48) n = n + pick(['_', '.', '']) + pick(NM.apell)[0];   // laura_m
+  else if (r < .60) n = plain(n) + pick(['_', '', '.']) + plain(pick(NM.apell)).toLowerCase();
+  else if (r < .80) n = plain(n) + pick(['', '_', '']) + num();      // santi2011
+  else if (r < .87) n = (g === 'm' ? pick(['el', 'El', 'soy', 'x']) : pick(['la', 'La', 'soy', 'its'])) + pick(['_', '']) + plain(n);
+  else if (r < .93) n = plain(n) + n.slice(-1).repeat(2 + Math.floor(Math.random() * 2));   // sofiii
+  else n = plain(n) + pick(['xd', '_uwu', 'gg', '_yt', 'zz', '_ok', '✨', '<3']);
+  return caseStyle(n);
+}
+function randomHandle(){
+  const w = pick(NM.word), r = Math.random();
+  if (r < .3) return caseStyle(w + num());
+  if (r < .5) return caseStyle(w + pick(['_', '']) + pick(NM.word));
+  if (r < .65) return caseStyle(pick(['the', 'el', 'la', 'mr', 'lil', 'xx']) + pick(['_', '']) + w);
+  if (r < .8) return caseStyle(w + pick(['ito', 'ita', 'sito', 'zz', 'x', 'ii']));
+  return caseStyle(w + pick(['.', '_']) + pick(NM.word) + (chance(.5) ? num() : ''));
+}
+function fillName(used){
+  for (let tries = 0; tries < 30; tries++){
+    const r = Math.random();
+    let n = r < .48 ? personName()
+          : r < .68 ? randomHandle()
+          : r < .78 ? pick(NM.ytPat)(pick(NM.yt))
+          : (chance(.35) ? caseStyle(pick(NM.list)) : pick(NM.list)) + (chance(.25) ? num() : '');
+    n = n.replace(/\s+/g, ' ').trim().slice(0, 16);
+    if (n.length >= 2 && !used.has(n.toLowerCase())) return n;
+  }
+  return 'jugador' + num();
+}
 const bots = new Map();          // id → perfil de habilidad
 let nextBotAt = 0, botLoopOn = false;
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -908,8 +1063,7 @@ function makeProfile(){
 }
 function botJoin(){
   const used = new Set(S.players.map(p => p.name.toLowerCase()));
-  const pool = FILL_NAMES.filter(n => !used.has(n.toLowerCase()));
-  const name = pool[Math.floor(Math.random() * pool.length)] || ('Jugador ' + Math.floor(rnd(10, 99)));
+  const name = fillName(used);
   const id = fakeId();
   bots.set(id, makeProfile());
   S.players.push({id, name, ready:false, alive:true, host:false, connected:true});
@@ -1148,8 +1302,7 @@ function onFx(fx){
     toast(`🔥 ¡Más intensidad! Ahora hay ${fx.n} animales`, 'good', 2000);
     [523, 659, 784].forEach((f, k) => setTimeout(() => beep(f, .12, 'triangle'), k * 110));
   } else if (fx.kind === 'results'){
-    musicStop();
-    setTimeout(() => showResults(fx), 1000);
+    endCinematic(() => showResults(fx));
   } else if (fx.kind === 'start'){
     $('#overOv').classList.remove('show');
     countIn(fx.beat || 0);
