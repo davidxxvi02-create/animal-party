@@ -16,6 +16,9 @@ input{font:inherit}
 .screen.active{display:flex}
 #bgfx{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:0;transition:opacity .6s}
 #bgfx.on{opacity:1}
+#fxTop{position:fixed;inset:0;width:100%;height:100%;z-index:8;pointer-events:none}
+#chillBtn{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));z-index:9;width:40px;height:40px;border:none;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;font-size:18px;cursor:pointer;backdrop-filter:blur(4px)}
+body.ingame #chillBtn{display:none}
 #fogTop{position:fixed;left:0;right:0;bottom:0;height:8%;z-index:5;pointer-events:none;opacity:0;--hot:0;background:linear-gradient(to top,rgba(calc(70 + 150 * var(--hot)),calc(50 - 20 * var(--hot)),calc(110 - 60 * var(--hot)),.55),rgba(0,0,0,0));transition:opacity .4s;display:none}
 #fogTop.on{display:block}
 .screen{position:relative;z-index:1}
@@ -150,6 +153,9 @@ label{display:block;font-size:13px;opacity:.7;margin:0 0 6px 4px}
 .tile .e{font-size:var(--fs);line-height:1}
 .tile .n{font-size:max(13px,calc(var(--fs)*.22));font-weight:800;margin-top:4px}
 #grid.waiting .tile{filter:saturate(.55) brightness(.75)}
+.tile{box-shadow:0 6px 0 rgba(0,0,0,.3),0 0 0 var(--heatW,0px) var(--heatC,transparent),0 0 var(--heatG,0px) var(--heatC,transparent)}
+#turnBox{box-shadow:0 0 var(--heatG,0px) var(--heatC,transparent)}
+.chip{box-shadow:0 0 calc(var(--heatG,0px) * .4) var(--heatC,transparent)}
 .tile.flash{transform:scale(.92);filter:brightness(1.3) saturate(1.2)!important;box-shadow:0 0 0 5px #fff,0 0 34px var(--c)}
 .tile.held{transform:scale(.93);filter:brightness(1.25) saturate(1.2)!important;box-shadow:0 0 0 5px #fff,0 0 44px var(--c);transition:transform .05s}
 .tile.bad{background:#e63946!important;animation:shake .4s;filter:none!important}
@@ -257,6 +263,7 @@ label{display:block;font-size:13px;opacity:.7;margin:0 0 6px 4px}
 <body>
 
 <!-- MENÚ -->
+<button id="chillBtn" title="Silenciar música">🎵</button>
 <section id="menu" class="screen active">
   <div class="card">
     <h1><span>🐮🐱🐶🐭</span>Cadena Animal</h1>
@@ -406,7 +413,7 @@ let localEnd = 0, localTotalGame = 1;       // todos: cuenta regresiva de la par
 let localDeadline = 0, localTotal = 1;
 
 // ---------- utilidades UI ----------
-function show(id){ document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id)); if (typeof scheduleFit === 'function') scheduleFit(); }
+function show(id){ document.body.classList.toggle('ingame', id === 'game'); document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id)); if (typeof scheduleFit === 'function') scheduleFit(); }
 function busy(txt){ $('#busyTxt').textContent = txt; $('#busy').classList.add('show'); }
 function unbusy(){ $('#busy').classList.remove('show'); }
 function toast(txt, kind='', ms=1700){
@@ -689,6 +696,7 @@ function musicStart(beat, when, bars){
     if (actx.state === 'suspended') actx.resume();
     music.out = actx.createGain(); music.out.gain.value = musicMuted ? 0 : .3;
     music.out.connect(actx.destination);
+    chillStop(true);
     music.on = true; music.beat = beat; music.step = 0; music.speed = 1;
     music.next = Math.max(when || 0, actx.currentTime + .05);
     music.stopAt = bars ? music.next + bars * 16 * 60 / BEATS[beat].bpm / 4 : 0;
@@ -709,8 +717,114 @@ function setMuted(m){
 }
 function updateMusicBtns(){
   const b = document.getElementById('muteBtn'); if (b) b.textContent = musicMuted ? '🔇 Música' : '🔊 Música';
+  const cb = document.getElementById('chillBtn'); if (cb) { cb.textContent = musicMuted ? '🔇' : '🎵'; cb.title = musicMuted ? 'Activar música' : 'Silenciar música'; }
+  try{ chillSync(); }catch(e){}
   const p = document.getElementById('beatPrev'); if (p) p.textContent = music.on && music.stopAt ? '■ Detener' : '▶ Escuchar';
 }
+// ---------- música chill del menú/lobby: lo-fi a 78 bpm (piano eléctrico, bajo, batería suave, vinilo, campanitas) ----------
+const chill = {on:false, out:null, timer:null, next:0, step:0, crackle:null, echo:null, armed:false};
+const CHILL_BPM = 78;
+const CHILL_CH = [[53, 57, 60, 64], [53, 59, 64, 69], [52, 55, 59, 62], [55, 60, 64, 71]];   // Dm9 · G13 · Cmaj9 · Am9
+const CHILL_BASS = [38, 43, 36, 45], CHILL_BELL = [74, 76, 79, 81, 84, 86];
+const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+function chillNoise(sec){
+  const c = actx, b = c.createBuffer(1, Math.round(c.sampleRate * sec), c.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return b;
+}
+function chillVinyl(){
+  const c = actx, b = c.createBuffer(1, c.sampleRate * 4, c.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++){
+    d[i] = (Math.random() * 2 - 1) * .012;
+    if (Math.random() < .0006) d[i] += (Math.random() < .5 ? -1 : 1) * (.25 + Math.random() * .5);
+  }
+  return b;
+}
+function chillKeys(m, t, dur, vol){
+  const c = actx, o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), g2 = c.createGain();
+  o.type = 'sine'; o.frequency.value = mtof(m); o2.type = 'sine'; o2.frequency.value = mtof(m) * 2.005;
+  o.detune.value = (Math.random() - .5) * 8;
+  g2.gain.value = .18;                                     // brillo tipo Rhodes
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .02);
+  g.gain.setTargetAtTime(vol * .45, t + .03, .4); g.gain.setTargetAtTime(0, t + dur, .35);
+  o.connect(g); o2.connect(g2).connect(g); g.connect(chill.out); g.connect(chill.echo);
+  o.start(t); o2.start(t); o.stop(t + dur + 1.6); o2.stop(t + dur + 1.6);
+}
+function chillTick(){
+  if (!chill.on || !actx) return;
+  const c = actx, spb = 60 / CHILL_BPM / 2;              // corcheas
+  while (chill.next < c.currentTime + .2){
+    const s = chill.step, bar = Math.floor(s / 8) % 4, e = s % 8;
+    const t = chill.next + (e % 2 ? spb * .17 : 0) + (Math.random() - .5) * .012;   // swing + leve humanización
+    if (e === 0) CHILL_CH[bar].forEach((m, k) => chillKeys(m, t + k * .012, spb * 7.4, .05));
+    if (e === 5 && Math.random() < .55) CHILL_CH[bar].slice(1).forEach((m, k) => chillKeys(m, t + k * .01, spb * 2.6, .028));
+    // bajo
+    if (e === 0 || (e === 5 && Math.random() < .6)){
+      const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = mtof(CHILL_BASS[bar] + (e === 5 ? 7 : 0));
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.2, t + .03); g.gain.setTargetAtTime(0, t + spb * (e ? 2 : 4.5), .12);
+      o.connect(g).connect(chill.out); o.start(t); o.stop(t + spb * 6);
+    }
+    // bombo suave
+    if (e === 0 || e === 5){
+      const o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(42, t + .14);
+      g.gain.setValueAtTime(.32, t); g.gain.exponentialRampToValueAtTime(.001, t + .3); o.connect(g).connect(chill.out); o.start(t); o.stop(t + .32);
+    }
+    // aro/snare apagado en 2 y 4
+    if (e === 2 || e === 6){
+      const n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); n.buffer = chill.nb;
+      f.type = 'bandpass'; f.frequency.value = 1800; f.Q.value = .8;
+      g.gain.setValueAtTime(.09, t); g.gain.exponentialRampToValueAtTime(.001, t + .16); n.connect(f).connect(g).connect(chill.out); n.start(t); n.stop(t + .2);
+    }
+    // hi-hat suave
+    { const n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); n.buffer = chill.nb;
+      f.type = 'highpass'; f.frequency.value = 7000; const v = (e % 2 ? .018 : .03) * (.7 + Math.random() * .5);
+      g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + .05); n.connect(f).connect(g).connect(chill.out); n.start(t); n.stop(t + .07); }
+    // campanitas pentatónicas, de vez en cuando
+    if (Math.random() < .14){
+      const m = CHILL_BELL[Math.floor(Math.random() * CHILL_BELL.length)], o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain();
+      o.frequency.value = mtof(m); o2.frequency.value = mtof(m) * 3.01; const g2 = c.createGain(); g2.gain.value = .12;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.035, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + 1.8);
+      o.connect(g); o2.connect(g2).connect(g); g.connect(chill.out); g.connect(chill.echo); o.start(t); o2.start(t); o.stop(t + 1.9); o2.stop(t + 1.9);
+    }
+    chill.next += spb; chill.step = (chill.step + 1) % 32;
+  }
+}
+function chillStart(){
+  if (chill.on) return;
+  try{
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    const c = actx;
+    chill.nb = chill.nb || chillNoise(.3);
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200; lp.Q.value = .4;   // tibio, "lo-fi"
+    chill.out = c.createGain(); chill.out.gain.value = 0;
+    chill.out.gain.setTargetAtTime(musicMuted ? 0 : .2, c.currentTime, .8);
+    chill.out.connect(lp).connect(c.destination); chill.lp = lp;
+    // eco suave (en lugar de reverb pesada)
+    const d = c.createDelay(1), fb = c.createGain(), wet = c.createGain(), ef = c.createBiquadFilter();
+    d.delayTime.value = 60 / CHILL_BPM * .75; fb.gain.value = .35; wet.gain.value = .5; ef.type = 'lowpass'; ef.frequency.value = 2200;
+    chill.echo = c.createGain(); chill.echo.connect(d); d.connect(ef).connect(fb).connect(d); ef.connect(wet).connect(chill.out);
+    // vinilo
+    const v = c.createBufferSource(), vg = c.createGain(); v.buffer = chill.vb = chill.vb || chillVinyl(); v.loop = true; vg.gain.value = .5;
+    v.connect(vg).connect(chill.out); v.start(); chill.crackle = v;
+    chill.on = true; chill.step = 0; chill.next = c.currentTime + .1;
+    chill.timer = setInterval(chillTick, 50); chillTick();
+  }catch(e){ chill.on = false; }
+}
+function chillStop(fast){
+  if (!chill.on) return;
+  chill.on = false; clearInterval(chill.timer); chill.timer = null;
+  const o = chill.out, v = chill.crackle, lp = chill.lp; chill.out = chill.crackle = chill.echo = null;
+  try{ o.gain.setTargetAtTime(0, actx.currentTime, fast ? .05 : .4); setTimeout(() => { try{ v.stop(); }catch(e){} o.disconnect(); lp.disconnect(); }, fast ? 400 : 2000); }catch(e){}
+}
+function chillWanted(){
+  const a = document.querySelector('.screen.active');
+  return chill.armed && !musicMuted && !music.on && !document.hidden && a && a.id !== 'game';
+}
+function chillSync(){ chillWanted() ? chillStart() : chillStop(music.on); }
+setInterval(chillSync, 300);
+['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, () => { chill.armed = true; chillSync(); }, {capture:true}));
+document.addEventListener('visibilitychange', chillSync);
 // ---------- final de la partida: cinemática "FIN" + cierre musical (redoble → acorde final) ----------
 const END_MS = 4600;
 function finaleSound(){
@@ -1703,6 +1817,64 @@ const BG = (() => {
     return {p: Math.pow(prog, 1.35), last10: left <= 10000 && left > 0, turn};
   }
 
+  // ---- calor: contornos brillantes que suben de temperatura + vibración de todo lo que hay en pantalla ----
+  const rootS = document.documentElement.style;
+  const HEAT = [[0, [123, 223, 242]], [.4, [255, 209, 102]], [.7, [255, 140, 66]], [1, [255, 59, 59]]];
+  const heatColor = h => {
+    for (let k = 1; k < HEAT.length; k++) if (h <= HEAT[k][0]){
+      const [a, ca] = HEAT[k - 1], [b, cb] = HEAT[k], q = (h - a) / (b - a);
+      return ca.map((v, j) => Math.round(v + (cb[j] - v) * q));
+    }
+    return HEAT[HEAT.length - 1][1];
+  };
+  const JIT = '#grid .tile, #turnBox, #top > *, #strip .chip, #timer';
+  let jitT = 0;
+  function applyHeat(h, p, last10, turn, now){
+    rootS.setProperty('--heatC', `rgba(${heatColor(h).join(',')},${(.3 + .7 * h).toFixed(2)})`);
+    rootS.setProperty('--heatG', (3 + 30 * h).toFixed(1) + 'px');
+    rootS.setProperty('--heatW', (1 + 2.5 * h).toFixed(1) + 'px');
+    const amp = calm ? 0 : Math.max(0, (p - .3) / .7) * 2.2 + (last10 ? 1.4 : 0) + turn * 1;
+    if (now - jitT < 33) return; jitT = now;
+    document.querySelectorAll(JIT).forEach(el => {
+      if (amp < .05){ if (el.style.translate) el.style.translate = el.style.rotate = ''; return; }
+      const r = () => ((Math.random() * 2 - 1) * amp).toFixed(2);
+      el.style.translate = `${r()}px ${r()}px`;
+      if (el.classList.contains('tile')) el.style.rotate = (Math.random() * 2 - 1) * amp * .22 + 'deg';
+    });
+  }
+  function coolDown(){
+    ['--heatC', '--heatG', '--heatW'].forEach(v => rootS.removeProperty(v));
+    document.querySelectorAll(JIT).forEach(el => { el.style.translate = el.style.rotate = ''; });
+  }
+  // ---- capa de partículas POR ENCIMA de la pantalla: ceniza y brasas que flotan sobre todo ----
+  const cvT = document.createElement('canvas'); cvT.id = 'fxTop'; document.body.appendChild(cvT);
+  const ctxT = cvT.getContext('2d');
+  const sizeTop = () => { cvT.width = Math.round(W * dpr); cvT.height = Math.round(H * dpr); ctxT.setTransform(dpr, 0, 0, dpr, 0, 0); };
+  sizeTop(); addEventListener('resize', sizeTop);
+  const motes = []; let moteAcc = 0;
+  function drawTop(heat, last10, dt, now){
+    ctxT.clearRect(0, 0, W, H);
+    moteAcc += (calm ? .3 : 1) * (heat * heat * 34 + (last10 ? 16 : 0)) * (W / 900 + .4) * dt;
+    while (moteAcc > 1 && motes.length < 120){
+      moteAcc--;
+      const ember = Math.random() < .25 + .45 * heat;
+      motes.push({x:Math.random() * W, y:H + 10, vx:(Math.random() - .5) * 30, vy:-(40 + Math.random() * 90) * (.6 + heat),
+        s: ember ? 1.2 + Math.random() * 2.2 : 1 + Math.random() * 2.8, t:0, life:2.5 + Math.random() * 3, ember, ph:Math.random() * 6.3});
+    }
+    if (moteAcc > 1) moteAcc = 1;
+    for (let k = motes.length - 1; k >= 0; k--){
+      const m = motes[k]; m.t += dt;
+      if (m.t > m.life || m.y < -10){ motes.splice(k, 1); continue; }
+      m.x += (m.vx + Math.sin(m.t * 2 + m.ph) * 25) * dt; m.y += m.vy * dt;
+      const a = Math.sin(Math.PI * m.t / m.life);
+      if (m.ember){
+        ctxT.globalAlpha = a * (.55 + .45 * Math.sin(now / 90 + m.ph));
+        ctxT.fillStyle = '#ffb347'; ctxT.shadowColor = '#ff6b2b'; ctxT.shadowBlur = 8;
+      } else { ctxT.globalAlpha = a * .35; ctxT.fillStyle = '#d9d2e9'; ctxT.shadowBlur = 0; }
+      ctxT.beginPath(); ctxT.arc(m.x, m.y, m.s, 0, 6.283); ctxT.fill();
+    }
+    ctxT.globalAlpha = 1; ctxT.shadowBlur = 0;
+  }
   function frame(now){
     requestAnimationFrame(frame);
     const dt = Math.min(.05, (now - last) / 1000); last = now;
@@ -1710,12 +1882,23 @@ const BG = (() => {
     cv.classList.toggle('on', on);
     veil.classList.toggle('on', on);
     if (!on){
-      if (wasOn){ ctx.clearRect(0, 0, W, H); smoke.length = sparks.length = rings.length = embers.length = 0; }
+      if (wasOn){ ctx.clearRect(0, 0, W, H); smoke.length = sparks.length = rings.length = embers.length = 0; coolDown(); }
+      if (wasOn) { ctxT.clearRect(0, 0, W, H); motes.length = 0; }
       wasOn = false; return;
     }
     wasOn = true;
     const {p, last10, turn} = pressure();
     ctx.clearRect(0, 0, W, H);
+
+    // 0) el ambiente se calienta: el fondo se pone cada vez más rojo
+    const heat = Math.min(1, p + (last10 ? .15 : 0) + turn * .15);
+    if (heat > .02){
+      const hg = ctx.createRadialGradient(W / 2, H * .55, Math.min(W, H) * .1, W / 2, H * .55, Math.max(W, H) * .85);
+      hg.addColorStop(0, `rgba(150,20,30,${.14 * heat})`); hg.addColorStop(1, `rgba(205,25,35,${.48 * heat})`);
+      ctx.fillStyle = hg; ctx.fillRect(0, 0, W, H);
+    }
+    applyHeat(heat, p, last10, turn, now);
+    drawTop(heat, last10, dt, now);
 
     // 1) el fondo toma el color del último animal tocado
     for (let k = 0; k < 3; k++) tint[k] += (tintTo[k] - tint[k]) * Math.min(1, dt * 3);
@@ -2034,6 +2217,8 @@ $('#btnReady').onclick = () => { const me = V && V.players.find(p => p.id === my
 $('#btnStart').onclick = () => act({t:'start'});
 $('#beatPrev').onclick = () => { if (music.on) musicStop(); else musicStart(V ? V.beat || 0 : 0, 0, 4); updateMusicBtns(); };
 $('#muteBtn').onclick = () => setMuted(!musicMuted);
+$('#chillBtn').onclick = () => { chill.armed = true; setMuted(!musicMuted); };
+updateMusicBtns();
 $('#roundMinus').onclick = () => act({t:'mins', v: V.mins - 1});
 $('#roundPlus').onclick = () => act({t:'mins', v: V.mins + 1});
 updateMusicBtns();
