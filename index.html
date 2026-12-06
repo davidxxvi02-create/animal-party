@@ -18,6 +18,25 @@ input{font:inherit}
 #bgfx.on{opacity:1}
 #fxTop{position:fixed;inset:0;width:100%;height:100%;z-index:8;pointer-events:none}
 #chillBtn{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));z-index:9;width:40px;height:40px;border:none;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;font-size:18px;cursor:pointer;backdrop-filter:blur(4px)}
+#acctBar{display:flex;justify-content:center;margin:-8px 0 14px}
+.acctBtn{border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:7px 14px;background:rgba(255,255,255,.08);color:#fff;font-size:14px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acctBtn b{color:#ffd166}
+.acctBtn.off{opacity:.55;cursor:default}
+#name[readonly]{opacity:.85;border-style:dashed}
+#acctOv .card{text-align:left;max-height:calc(100dvh - 40px);overflow:auto}
+#acctOv h2{text-align:center}
+.acTabs{display:flex;gap:6px;margin:10px 0 16px;background:rgba(0,0,0,.25);padding:4px;border-radius:14px}
+.acTabs button{flex:1;border:none;border-radius:10px;padding:10px;background:none;color:#fff;font-size:15px;font-weight:700;opacity:.6;cursor:pointer}
+.acTabs button.on{background:rgba(255,255,255,.14);opacity:1}
+#acctOv .inp{margin-bottom:10px;font-size:16px}
+#acMsg{min-height:20px;font-size:14px;margin:2px 4px 10px;color:#ff9b9b}
+#acMsg.ok{color:#4ade80}
+.acLink{background:none;border:none;color:#7bdff2;font-size:14px;cursor:pointer;padding:4px;text-decoration:underline}
+.acHint{font-size:12.5px;opacity:.6;margin:-4px 4px 10px}
+.acStats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 18px}
+.acStats div{background:rgba(0,0,0,.25);border-radius:14px;padding:12px;text-align:center}
+.acStats b{display:block;font-size:26px;color:#ffd166}
+.acStats small{opacity:.7;font-size:12.5px}
 body.ingame #chillBtn{display:none}
 #fogTop{position:fixed;left:0;right:0;bottom:0;height:8%;z-index:5;pointer-events:none;opacity:0;--hot:0;background:linear-gradient(to top,rgba(calc(70 + 150 * var(--hot)),calc(50 - 20 * var(--hot)),calc(110 - 60 * var(--hot)),.55),rgba(0,0,0,0));transition:opacity .4s;display:none}
 #fogTop.on{display:block}
@@ -268,6 +287,7 @@ label{display:block;font-size:13px;opacity:.7;margin:0 0 6px 4px}
   <div class="card">
     <h1><span>🐮🐱🐶🐭</span>Cadena Animal</h1>
     <p class="sub">Memoriza la cadena, repítela y agrega un animal más</p>
+    <div id="acctBar"></div>
     <label for="name">Tu nombre</label>
     <input id="name" class="inp" maxlength="14" placeholder="Escribe tu nombre" autocomplete="off">
     <button id="btnCreate" class="btn mt">Crear sala</button>
@@ -375,6 +395,42 @@ label{display:block;font-size:13px;opacity:.7;margin:0 0 6px 4px}
   <button id="btnLeave2" class="btn ghost mt">Salir</button>
 </div></div>
 
+<div id="acctOv" class="ov"><div class="card">
+  <div id="acForm">
+    <h2>👤 Tu cuenta</h2>
+    <div class="acTabs"><button id="acTabIn" class="on">Entrar</button><button id="acTabUp">Crear cuenta</button></div>
+    <div id="acUserBox">
+      <label for="acUser">Nombre de usuario</label>
+      <input id="acUser" class="inp" maxlength="14" placeholder="Así te verán los demás" autocomplete="username">
+      <div class="acHint">3 a 14 letras, números o _ (sin espacios)</div>
+    </div>
+    <div id="acCredBox">
+      <label for="acEmail">Correo</label>
+      <input id="acEmail" class="inp" type="email" placeholder="tucorreo@ejemplo.com" autocomplete="email">
+      <label for="acPass">Contraseña</label>
+      <input id="acPass" class="inp" type="password" placeholder="Mínimo 6 caracteres" autocomplete="current-password">
+    </div>
+    <div id="acMsg"></div>
+    <button id="acGo" class="btn">Entrar</button>
+    <button id="acGoogle" class="btn ghost mt">Continuar con Google</button>
+    <div style="display:flex;justify-content:space-between;margin-top:10px">
+      <button id="acForgot" class="acLink">Olvidé mi contraseña</button>
+      <button id="acClose" class="acLink">Cerrar</button>
+    </div>
+  </div>
+  <div id="acProfile" style="display:none">
+    <h2 id="acpName">👤</h2>
+    <p id="acpMail" style="text-align:center;opacity:.6;font-size:13px;margin:0"></p>
+    <div class="acStats">
+      <div><b id="acpGames">0</b><small>Partidas</small></div>
+      <div><b id="acpWins">0</b><small>Victorias</small></div>
+      <div><b id="acpBest">0</b><small>Mejor cadena</small></div>
+      <div><b id="acpPoints">0</b><small>Puntos totales</small></div>
+    </div>
+    <button id="acpClose" class="btn">Listo</button>
+    <button id="acpOut" class="btn ghost mt">Cerrar sesión</button>
+  </div>
+</div></div>
 <div id="busy" class="ov"><div class="card">
   <div class="spin"></div><p id="busyTxt" style="margin:0">Conectando…</p>
 </div></div>
@@ -2139,6 +2195,7 @@ function showResults(fx){
   const rs = fx.results, firsts = rs.filter(r => r.place === 1), mine = rs.find(r => r.id === myId);
   const tie = firsts.length > 1, won = !tie && firsts[0] && firsts[0].id === myId;
   const iWon = firsts.some(r => r.id === myId);
+  try{ if (window.acctRecord) window.acctRecord(mine, iWon); }catch(e){}
   $('#winIcon').textContent = iWon ? '🏆' : mine && mine.place <= 3 ? MEDALS[mine.place - 1] : '🎮';
   $('#winTxt').textContent = tie ? (iWon ? '¡Empate en el primer lugar!' : `¡Empate entre ${firsts.map(r => r.name).join(' y ')}!`)
     : won ? '¡Ganaste!' : firsts[0] ? `¡Ganó ${firsts[0].name}!` : 'Fin de la partida';
@@ -2244,6 +2301,179 @@ addEventListener('beforeunload', () => { if (isHost) conns.forEach(c => { try{ c
 $('#name').value = localStorage.getItem('ca_name') || '';
 const qs = new URLSearchParams(location.search).get('sala');
 if (qs){ $('#joinCode').value = qs.toUpperCase().slice(0,5); }
+</script>
+<script type="module">
+// ---------- cuentas online (Firebase Auth + Firestore) ----------
+// Si Firebase no carga (sin internet, bloqueador…), el juego sigue funcionando como invitado.
+const bar = document.getElementById('acctBar');
+const setBar = html => { bar.innerHTML = html; };
+setBar('<button class="acctBtn off">👤 Cargando cuentas…</button>');
+try {
+  const V = '10.12.2', base = `https://www.gstatic.com/firebasejs/${V}/`;
+  const [{ initializeApp }, A, F] = await Promise.all([
+    import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore.js')]);
+  const app = initializeApp({
+    apiKey: "AIzaSyBMznqxSNxJHOvqjP_HCguxUp_fSvuBT_k",
+    authDomain: "partyanimal-a292c.firebaseapp.com",
+    projectId: "partyanimal-a292c",
+    storageBucket: "partyanimal-a292c.firebasestorage.app",
+    messagingSenderId: "124619690243",
+    appId: "1:124619690243:web:4aaaea31e4be8554729936"
+  });
+  const auth = A.getAuth(app), db = F.getFirestore(app);
+  auth.languageCode = 'es';
+  const $ = s => document.querySelector(s), ov = $('#acctOv'), msg = $('#acMsg'), nameInp = $('#name');
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const NAME_RE = /^[A-Za-z0-9_ñÑ]{3,14}$/;
+  let mode = 'in', me = null, prof = null, needName = false;
+
+  const ERR = {
+    'auth/email-already-in-use': 'Ese correo ya tiene una cuenta. Usa "Entrar".',
+    'auth/invalid-email': 'Ese correo no es válido.',
+    'auth/missing-password': 'Escribe tu contraseña.',
+    'auth/weak-password': 'La contraseña debe tener al menos 6 caracteres.',
+    'auth/invalid-credential': 'Correo o contraseña incorrectos.',
+    'auth/wrong-password': 'Correo o contraseña incorrectos.',
+    'auth/user-not-found': 'No existe una cuenta con ese correo.',
+    'auth/too-many-requests': 'Demasiados intentos. Espera un momento y vuelve a intentar.',
+    'auth/network-request-failed': 'Sin conexión. Revisa tu internet.',
+    'auth/popup-closed-by-user': 'Cerraste la ventana de Google antes de terminar.',
+    'auth/cancelled-popup-request': 'Cerraste la ventana de Google antes de terminar.',
+    'auth/popup-blocked': 'El navegador bloqueó la ventana de Google. Permite las ventanas emergentes.',
+    'auth/operation-not-allowed': 'Ese método de inicio de sesión no está activado en Firebase.',
+    'auth/unauthorized-domain': 'Este sitio no está autorizado en Firebase (Dominios autorizados).',
+    'permission-denied': 'Faltan las reglas de la base de datos en Firebase.',
+    'taken': 'Ese nombre de usuario ya está en uso. Prueba otro.',
+    'badname': 'El nombre debe tener de 3 a 14 letras, números o _ (sin espacios).'
+  };
+  const say = (t, ok) => { msg.textContent = t || ''; msg.classList.toggle('ok', !!ok); };
+  const fail = e => { console.warn('[cuentas]', e); say(ERR[e && (e.code || e.message)] || 'Algo salió mal. Intenta de nuevo.'); };
+  const busy = on => ['#acGo', '#acGoogle'].forEach(s => $(s).disabled = on);
+
+  function paint(){
+    if (me && prof){
+      setBar(`<button class="acctBtn" id="acOpen">👤 <b>${esc(prof.name)}</b> · 🏆 ${prof.wins || 0} · ⭐ ${prof.best || 0}</button>`);
+      nameInp.value = prof.name; nameInp.readOnly = true; nameInp.title = 'Tu nombre de cuenta';
+      try { localStorage.setItem('ca_name', prof.name); } catch(e){}
+    } else {
+      setBar('<button class="acctBtn" id="acOpen">👤 Iniciar sesión · Crear cuenta</button>');
+      if (nameInp.readOnly){ nameInp.readOnly = false; nameInp.title = ''; }
+    }
+    $('#acOpen').onclick = () => open();
+  }
+  function setMode(m){
+    mode = m;
+    $('#acTabIn').classList.toggle('on', m === 'in'); $('#acTabUp').classList.toggle('on', m === 'up');
+    const nameOnly = m === 'name';
+    $('.acTabs').style.display = nameOnly ? 'none' : '';
+    $('#acUserBox').style.display = m === 'in' ? 'none' : '';
+    $('#acCredBox').style.display = nameOnly ? 'none' : '';
+    $('#acGoogle').style.display = $('#acForgot').style.display = nameOnly ? 'none' : '';
+    $('#acPass').autocomplete = m === 'up' ? 'new-password' : 'current-password';
+    $('#acGo').textContent = m === 'in' ? 'Entrar' : m === 'up' ? 'Crear cuenta' : 'Guardar nombre';
+    $('#acForm h2').textContent = nameOnly ? '👤 Elige tu nombre de usuario' : '👤 Tu cuenta';
+    say(nameOnly ? '' : '');
+  }
+  function open(){
+    const logged = !!(me && prof);
+    $('#acForm').style.display = logged ? 'none' : '';
+    $('#acProfile').style.display = logged ? '' : 'none';
+    if (logged){
+      $('#acpName').textContent = '👤 ' + prof.name; $('#acpMail').textContent = me.email || '';
+      $('#acpGames').textContent = prof.games || 0; $('#acpWins').textContent = prof.wins || 0;
+      $('#acpBest').textContent = prof.best || 0; $('#acpPoints').textContent = prof.points || 0;
+    } else setMode(needName ? 'name' : mode === 'name' ? 'in' : mode);
+    ov.classList.add('show');
+  }
+  const close = () => { ov.classList.remove('show'); say(''); $('#acPass').value = ''; };
+
+  // reserva el nombre (único, sin importar mayúsculas) y crea el perfil, todo junto
+  async function claim(name){
+    if (!NAME_RE.test(name)) throw {code:'badname'};
+    const key = name.toLowerCase(), uref = F.doc(db, 'usernames', key), pref = F.doc(db, 'users', me.uid);
+    await F.runTransaction(db, async tx => {
+      const u = await tx.get(uref);
+      if (u.exists() && u.data().uid !== me.uid) throw {code:'taken'};
+      tx.set(uref, {uid: me.uid});
+      tx.set(pref, {name, games:0, wins:0, best:0, points:0, created: F.serverTimestamp()});
+    });
+    prof = {name, games:0, wins:0, best:0, points:0}; needName = false;
+  }
+  async function load(){
+    const s = await F.getDoc(F.doc(db, 'users', me.uid));
+    prof = s.exists() ? s.data() : null; needName = !prof;
+  }
+
+  A.onAuthStateChanged(auth, async user => {
+    me = user; prof = null; needName = false;
+    if (user){ try { await load(); } catch(e){ console.warn('[cuentas]', e); } }
+    paint();
+    if (user && needName) open();               // p. ej. primera vez con Google: falta elegir nombre
+  });
+
+  $('#acTabIn').onclick = () => { setMode('in'); say(''); };
+  $('#acTabUp').onclick = () => { setMode('up'); say(''); };
+  $('#acClose').onclick = close; $('#acpClose').onclick = close;
+  ov.addEventListener('click', e => { if (e.target === ov && !needName) close(); });
+  $('#acpOut').onclick = async () => { await A.signOut(auth); close(); };
+
+  $('#acGo').onclick = async () => {
+    const email = $('#acEmail').value.trim(), pass = $('#acPass').value, name = $('#acUser').value.trim();
+    busy(true); say('');
+    try {
+      if (mode === 'in'){
+        await A.signInWithEmailAndPassword(auth, email, pass);
+        await load(); paint();
+        if (needName){ setMode('name'); say('Bienvenido de nuevo. Solo falta tu nombre de usuario.', true); } else close();
+      } else if (mode === 'up'){
+        if (!NAME_RE.test(name)) throw {code:'badname'};
+        const taken = await F.getDoc(F.doc(db, 'usernames', name.toLowerCase()));
+        if (taken.exists()) throw {code:'taken'};
+        await A.createUserWithEmailAndPassword(auth, email, pass);
+        me = auth.currentUser;
+        try { await claim(name); } catch(e){ needName = true; setMode('name'); throw e; }
+        paint(); close();
+      } else {                                   // solo falta el nombre
+        await claim(name); paint(); close();
+      }
+    } catch(e){ fail(e); }
+    busy(false);
+  };
+  $('#acGoogle').onclick = async () => {
+    busy(true); say('');
+    try {
+      await A.signInWithPopup(auth, new A.GoogleAuthProvider());
+      me = auth.currentUser; await load(); paint();
+      if (needName){ setMode('name'); say('¡Listo! Ahora elige tu nombre de usuario.', true); } else close();
+    } catch(e){ fail(e); }
+    busy(false);
+  };
+  $('#acForgot').onclick = async () => {
+    const email = $('#acEmail').value.trim();
+    if (!email){ say('Escribe tu correo arriba y vuelve a tocar "Olvidé mi contraseña".'); return; }
+    try { await A.sendPasswordResetEmail(auth, email); say('Te enviamos un correo para cambiar la contraseña. Revisa también spam.', true); }
+    catch(e){ fail(e); }
+  };
+  [ '#acEmail', '#acPass', '#acUser' ].forEach(s => $(s).addEventListener('keydown', e => { if (e.key === 'Enter') $('#acGo').click(); }));
+
+  // estadísticas: el juego llama a esto al mostrar los resultados de cada partida
+  window.acctRecord = async (mine, won) => {
+    if (!me || !prof || !mine) return;
+    const score = Math.round(mine.score || 0), best = Math.max(prof.best || 0, mine.best || 0);
+    const up = {games: F.increment(1), points: F.increment(score), best};
+    if (won) up.wins = F.increment(1);
+    try {
+      await F.updateDoc(F.doc(db, 'users', me.uid), up);
+      prof.games = (prof.games || 0) + 1; prof.points = (prof.points || 0) + score; prof.best = best;
+      if (won) prof.wins = (prof.wins || 0) + 1;
+      paint();
+    } catch(e){ console.warn('[cuentas] no se guardaron las estadísticas', e); }
+  };
+  setMode('in');
+} catch(e){
+  console.warn('[cuentas] no disponibles', e);
+  setBar('<button class="acctBtn off">👤 Cuentas no disponibles ahora</button>');
+}
 </script>
 </body>
 </html>
