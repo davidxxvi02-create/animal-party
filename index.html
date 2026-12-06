@@ -172,16 +172,17 @@ label{display:block;font-size:13px;opacity:.7;margin:0 0 6px 4px}
 <script>
 'use strict';
 const ANIMALS = [
-  {n:'Vaca',   e:'🐮', c:'#f4d35e', f:262},
-  {n:'Gato',   e:'🐱', c:'#ee964b', f:294},
-  {n:'Perro',  e:'🐶', c:'#7bdff2', f:330},
-  {n:'Ratón',  e:'🐭', c:'#c5b3f5', f:392},
-  {n:'Pollo',  e:'🐔', c:'#f7a1c4', f:440},
-  {n:'Cerdo',  e:'🐷', c:'#ffb4a2', f:523},
-  {n:'Oveja',  e:'🐑', c:'#e9edf2', f:587},
-  {n:'Caballo',e:'🐴', c:'#d4a373', f:659},
-  {n:'Pato',   e:'🦆', c:'#90e0a8', f:784},
-  {n:'Rana',   e:'🐸', c:'#b8e986', f:880},
+  // f = nota de la escala pentatónica de Do (los 4 primeros forman Do mayor)
+  {k:'vaca',    n:'Vaca',   e:'🐮', c:'#f4d35e', f:261.63},
+  {k:'gato',    n:'Gato',   e:'🐱', c:'#ee964b', f:392.00},
+  {k:'perro',   n:'Perro',  e:'🐶', c:'#7bdff2', f:329.63},
+  {k:'raton',   n:'Ratón',  e:'🐭', c:'#c5b3f5', f:523.25},
+  {k:'pollo',   n:'Pollo',  e:'🐔', c:'#f7a1c4', f:440.00},
+  {k:'cerdo',   n:'Cerdo',  e:'🐷', c:'#ffb4a2', f:293.66},
+  {k:'oveja',   n:'Oveja',  e:'🐑', c:'#e9edf2', f:587.33},
+  {k:'caballo', n:'Caballo',e:'🐴', c:'#d4a373', f:659.25},
+  {k:'pato',    n:'Pato',   e:'🦆', c:'#90e0a8', f:220.00},
+  {k:'rana',    n:'Rana',   e:'🐸', c:'#b8e986', f:196.00},
 ];
 const PREFIX = 'cadena-animal-v1-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -216,6 +217,84 @@ function beep(freq, dur=.15, type='sine', vol=.18){
     g.gain.setValueAtTime(vol, actx.currentTime);
     g.gain.exponentialRampToValueAtTime(.001, actx.currentTime + dur);
     o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + dur);
+  }catch(e){}
+}
+// ---------- voces melódicas de los animales (voz cantada + campanita) ----------
+function sing(c, t, out, o){
+  const dur = o.dur, f0 = o.f;
+  const osc = c.createOscillator(); osc.type = o.src || 'sawtooth';
+  osc.frequency.setValueAtTime(f0 * Math.pow(2, -(o.scoop || 0) / 12), t);
+  osc.frequency.linearRampToValueAtTime(f0, t + .05);
+  const [vr, vd] = o.vib || [5.5, .006];
+  const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = vr; lg.gain.value = f0 * vd;
+  lfo.connect(lg).connect(osc.frequency);
+  const env = c.createGain(); env.gain.setValueAtTime(0, t);
+  o.amp.forEach(([dt, v]) => env.gain.linearRampToValueAtTime(v, t + dt));
+  const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4200;
+  env.connect(lp).connect(out);
+  const gains = o.fg || [1, .55, .22];
+  [1, 2, 3].forEach((F, i) => {
+    const bp = c.createBiquadFilter(); bp.type = 'bandpass';
+    const k0 = o.vow[0][F]; bp.frequency.setValueAtTime(k0, t); bp.Q.value = k0 / (60 + 40 * i);
+    o.vow.slice(1).forEach(v => bp.frequency.linearRampToValueAtTime(v[F], t + v[0]));
+    const g = c.createGain(); g.gain.value = gains[i];
+    osc.connect(bp).connect(g).connect(env);
+  });
+  const dry = c.createGain(); dry.gain.value = .06; osc.connect(dry).connect(env);
+  osc.start(t); lfo.start(t); osc.stop(t + dur + .02); lfo.stop(t + dur + .02);
+}
+function burst(c, t, out, freq, len, vol){
+  const n = c.createBufferSource(), b = c.createBuffer(1, Math.ceil(c.sampleRate * len), c.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
+  const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = freq; bp.Q.value = 1.2;
+  const g = c.createGain(); g.gain.value = vol;
+  n.buffer = b; n.connect(bp).connect(g).connect(out); n.start(t);
+}
+function mallet(c, t, out, f0, vol){
+  [[1, 1, .42], [4, .18, .06], [10, .05, .02]].forEach(([m, v, d]) => {
+    const o = c.createOscillator(), g = c.createGain(); o.frequency.value = f0 * m;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * vol, t + .004);
+    g.gain.exponentialRampToValueAtTime(.0001, t + d);
+    o.connect(g).connect(out); o.start(t); o.stop(t + d + .02);
+  });
+}
+const pulsed = (dur, step, lo) => { const a = []; let on = true; for (let x = .012; x < dur - .04; x += step){ a.push([x, on ? 1 : lo]); on = !on; } a.push([dur, 0]); return a; };
+const VOICES = {
+  vaca:   f => ({f, dur:.34, scoop:1, vib:[5,.008], vow:[[0,250,600,2300],[.06,320,800,2400],[.34,300,750,2300]], amp:[[.04,.4],[.08,1],[.26,.9],[.34,0]]}),
+  gato:   f => ({f, dur:.34, scoop:2, vow:[[0,300,2300,3000],[.1,750,1300,2600],[.25,380,850,2400],[.34,350,800,2400]], amp:[[.03,.8],[.1,1],[.25,.8],[.34,0]]}),
+  perro:  f => ({f, dur:.22, burst:[1100,.03,.5], vow:[[0,350,800,2400],[.06,700,1150,2500],[.18,400,850,2400],[.22,400,850,2400]], amp:[[.015,1],[.15,.7],[.22,0]]}),
+  raton:  f => ({f, dur:.2, src:'triangle', scoop:-1, vib:[9,.012], vow:[[0,320,2400,3100],[.2,300,2500,3200]], fg:[1,.8,.3], amp:[[.015,1],[.12,.8],[.2,0]]}),
+  pollo:  f => ({f, dur:.3, burst:[1800,.02,.35], burst2:[.13,1800,.02,.35], vow:[[0,450,850,2400],[.12,500,900,2400],[.3,550,1000,2500]], amp:[[.015,1],[.08,.25],[.12,0],[.13,0],[.145,1],[.24,.6],[.3,0]]}),
+  cerdo:  f => ({f, dur:.3, scoop:1, vow:[[0,450,800,2300],[.12,450,850,2300],[.22,300,2100,2800],[.3,300,2200,2800]], fg:[1,.6,.4], amp:[[.03,1],[.24,.8],[.3,0]]}),
+  oveja:  f => ({f, dur:.36, vib:[7,.025], vow:[[0,420,1900,2600],[.36,450,1950,2600]], amp:[[.02,.6],[.05,1],[.28,.85],[.36,0]]}),
+  caballo:f => ({f, dur:.36, scoop:-2, vib:[10,.02], vow:[[0,300,2300,3000],[.36,350,2100,2900]], amp:[[.02,1],[.28,.8],[.36,0]]}),
+  pato:   f => ({f, dur:.22, burst:[1600,.025,.45], vow:[[0,650,1300,2500],[.22,600,1100,2400]], fg:[1,.7,.5], amp:[[.015,1],[.12,.8],[.22,0]]}),
+  rana:   f => ({f, dur:.28, burst:[900,.03,.45], vow:[[0,450,850,2300],[.1,700,1150,2400],[.28,500,900,2300]], amp:pulsed(.28,.035,.35)}),
+};
+const voiceBufs = [];
+async function renderVoice(i){
+  const a = ANIMALS[i], v = VOICES[a.k](a.f);
+  const off = new OfflineAudioContext(1, 22050, 44100);
+  const out = off.createGain(); out.connect(off.destination);
+  const t = .005;
+  sing(off, t, out, v);
+  if (v.burst) burst(off, t, out, ...v.burst);
+  if (v.burst2) burst(off, t + v.burst2[0], out, ...v.burst2.slice(1));
+  mallet(off, t, out, a.f, 2.2);
+  const b = await off.startRendering(), d = b.getChannelData(0);
+  let peak = 0; for (let j = 0; j < d.length; j++) peak = Math.max(peak, Math.abs(d[j]));
+  const g = .5 / (peak || 1); for (let j = 0; j < d.length; j++) d[j] *= g;
+  return voiceBufs[i] = b;
+}
+(async () => { try{ for (let i = 0; i < ANIMALS.length; i++) await renderVoice(i); }catch(e){} })();
+function playAnimal(i){
+  try{
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    const b = voiceBufs[i];
+    if (!b){ beep(ANIMALS[i].f); return; }
+    const s = actx.createBufferSource(), g = actx.createGain(); g.gain.value = .9;
+    s.buffer = b; s.connect(g).connect(actx.destination); s.start();
   }catch(e){}
 }
 const buzz = () => { beep(140, .45, 'sawtooth', .2); try{ navigator.vibrate && navigator.vibrate([80,60,160]); }catch(e){} };
@@ -525,14 +604,14 @@ function flash(i, cls, ms=260){
 }
 function press(i){
   if (!V || V.phase !== 'game' || V.turn !== myId || V.busy) return;
-  beep(ANIMALS[i].f);
+  playAnimal(i);
   flash(i, 'flash');
   act({t:'tap', a:i});
 }
 function onFx(fx){
   if (fx.kind === 'tap'){
     if (fx.ok){
-      if (fx.by !== myId){ beep(ANIMALS[fx.a].f); flash(fx.a, 'flash'); }
+      if (fx.by !== myId){ playAnimal(fx.a); flash(fx.a, 'flash'); }
       if (fx.added){
         const who = V && V.players.find(p => p.id === fx.by);
         toast(`${fx.by === myId ? 'Agregaste' : (who ? who.name : '') + ' agregó'} ${ANIMALS[fx.a].e}`, 'good', 800);
