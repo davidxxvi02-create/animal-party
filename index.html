@@ -243,18 +243,6 @@ body.ingame #fixBtns{display:none}
 .roomRow button{border:none;border-radius:10px;padding:9px 14px;font-weight:800;background:#7bdff2;color:#1b1640;cursor:pointer}
 .roomRow button:disabled{opacity:.4;cursor:default}
 .roomEmpty{text-align:center;opacity:.65;font-size:14px;padding:18px 6px}
-/* texturas de turno (las ve todo el mundo durante el turno de quien las tiene) */
-[data-skin="t_neon"] .tile{background:#120d2a;color:#fff;box-shadow:inset 0 0 0 3px var(--c),0 0 16px var(--c),0 6px 0 rgba(0,0,0,.3)}
-[data-skin="t_neon"] .tile .e{filter:drop-shadow(0 0 8px var(--c))}
-[data-skin="t_neon"] .tile .n{text-shadow:0 0 8px var(--c)}
-[data-skin="t_neon"] .tile .hk{color:#fff}
-[data-skin="t_madera"] .tile{background:repeating-linear-gradient(97deg,rgba(0,0,0,.09) 0 5px,transparent 5px 13px),linear-gradient(160deg,#cf9a5f,#8a5a2e);color:#fff1da;outline:3px solid #5e3a19;outline-offset:-6px}
-[data-skin="t_galaxia"] .tile{background:radial-gradient(circle at 30% 20%,rgba(255,255,255,.9) 0 1px,transparent 2px) 0 0/37px 41px,radial-gradient(circle at 70% 60%,rgba(255,255,255,.7) 0 1px,transparent 2px) 0 0/53px 47px,radial-gradient(circle at 50% 120%,var(--c),#2a0f5e 62%,#0b0620);color:#fff}
-[data-skin="t_galaxia"] .tile .hk{color:#fff}
-[data-skin="t_pixel"] .tile{border-radius:4px;box-shadow:0 0 0 4px #1b1640,6px 6px 0 #1b1640}
-[data-skin="t_pixel"] .tile .n{font-family:ui-monospace,Consolas,monospace;text-transform:uppercase;letter-spacing:1px}
-[data-skin="t_oro"] .tile{background:linear-gradient(135deg,#fff4b0,#f3c13a 38%,#b8860b 60%,#ffe27a);color:#4a3200;box-shadow:inset 0 0 0 3px rgba(255,255,255,.55),0 6px 0 #7a5a06}
-[data-skin="t_hielo"] .tile{background:linear-gradient(160deg,rgba(255,255,255,.82),rgba(190,235,255,.55)),var(--c);color:#0d3550;box-shadow:inset 0 0 0 2px rgba(255,255,255,.95),0 6px 0 rgba(40,110,160,.5)}
 /* fondos de partida (solo para quien los tiene) */
 body.ingame[data-bg="b_atardecer"],.prev[data-bg="b_atardecer"]{background:linear-gradient(180deg,#2b1055 0%,#7a2a6b 45%,#e0644a 82%,#f6a64b 100%) fixed}
 body.ingame[data-bg="b_oceano"],.prev[data-bg="b_oceano"]{background:radial-gradient(ellipse at 50% -10%,#3fa7d6 0%,#145a8c 42%,#071d3a 100%) fixed}
@@ -262,6 +250,29 @@ body.ingame[data-bg="b_bosque"],.prev[data-bg="b_bosque"]{background:radial-grad
 body.ingame[data-bg="b_espacio"],.prev[data-bg="b_espacio"]{background:radial-gradient(circle,#fff 0 1px,transparent 1.5px) 0 0/97px 89px,radial-gradient(circle,rgba(255,255,255,.7) 0 1px,transparent 1.5px) 30px 40px/61px 67px,radial-gradient(circle at 50% 30%,#2b1a5e,#07051a 70%) fixed}
 body.ingame[data-bg="b_synth"],.prev[data-bg="b_synth"]{background:repeating-linear-gradient(90deg,rgba(255,42,109,.35) 0 1px,transparent 1px 48px) bottom/100% 36% no-repeat,linear-gradient(180deg,#0d0221 0%,#3b0a57 52%,#ff2a6d 63%,#1a0933 64%,#0d0221 100%) fixed}
 body.ingame[data-bg="b_dulce"],.prev[data-bg="b_dulce"]{background:linear-gradient(160deg,#ff5fa2,#b14aed 50%,#5b6cff) fixed}
+/* fondos con movimiento: una capa que solo se desplaza (transform = barato para la tarjeta gráfica) */
+#bgLayer{position:fixed;inset:0;z-index:-1;pointer-events:none;display:none}
+body.ingame:not([data-bg=""])[data-bg] #bgLayer{display:block}
+.bgw{position:absolute;inset:0;overflow:hidden;display:block}
+.bgl{position:absolute;left:-200px;top:-200px;right:-200px;bottom:-200px;display:block;will-change:transform}
+.prev{position:relative}
+.prev[data-bg]{background-attachment:scroll!important}
+body.nobg .bgl{animation-play-state:paused!important}
+@media (prefers-reduced-motion:reduce){.bgl{animation:none!important}}
+[data-bg="b_atardecer"] .bgl{background:radial-gradient(ellipse 110px 26px at 60px 60px,rgba(255,214,190,.28),transparent 70%),radial-gradient(ellipse 160px 34px at 260px 170px,rgba(255,190,170,.2),transparent 70%);background-size:420px 260px;animation:bgAt 50s linear infinite}
+@keyframes bgAt{to{transform:translateX(420px)}}
+[data-bg="b_oceano"] .bgl{background:repeating-linear-gradient(100deg,rgba(255,255,255,.07) 0 26px,transparent 26px 90px),radial-gradient(circle at 30px 30px,rgba(200,240,255,.5) 0 3px,transparent 4px) 0 0/140px 160px;animation:bgOc 9s ease-in-out infinite alternate}
+@keyframes bgOc{from{transform:translate(-45px,0)}to{transform:translate(45px,-160px)}}
+[data-bg="b_bosque"] .bgl{background:radial-gradient(circle at 40px 50px,rgba(225,255,140,.95) 0 2px,rgba(225,255,140,.25) 4px,transparent 8px),radial-gradient(circle at 130px 120px,rgba(225,255,140,.8) 0 1.5px,rgba(225,255,140,.2) 3px,transparent 7px);background-size:180px 180px;animation:bgBo 22s linear infinite,bgFlick 2.6s ease-in-out infinite alternate}
+@keyframes bgBo{to{transform:translate(60px,-180px)}}
+@keyframes bgFlick{from{opacity:.45}to{opacity:1}}
+[data-bg="b_espacio"] .bgl{background:radial-gradient(circle at 20px 30px,#fff 0 1px,transparent 1.6px),radial-gradient(circle at 90px 70px,rgba(255,255,255,.8) 0 1.4px,transparent 2px),radial-gradient(circle at 60px 120px,rgba(190,210,255,.9) 0 1px,transparent 1.6px),radial-gradient(circle at 130px 20px,rgba(255,255,255,.6) 0 .8px,transparent 1.4px);background-size:160px 160px;animation:bgEs 40s linear infinite}
+@keyframes bgEs{to{transform:translate(-160px,160px)}}
+[data-bg="b_synth"] .bgw{-webkit-mask-image:linear-gradient(transparent 63%,#000 75%);mask-image:linear-gradient(transparent 63%,#000 75%)}
+[data-bg="b_synth"] .bgl{background:repeating-linear-gradient(0deg,rgba(255,42,109,.55) 0 2px,transparent 2px 40px);animation:bgSy 1.4s linear infinite}
+@keyframes bgSy{to{transform:translateY(40px)}}
+[data-bg="b_dulce"] .bgl{background:radial-gradient(circle at 20px 20px,#fff6 0 3px,transparent 3.5px),radial-gradient(circle at 80px 60px,#ffe08a 0 3px,transparent 3.5px),radial-gradient(circle at 50px 110px,#8af0ff 0 3px,transparent 3.5px),radial-gradient(circle at 120px 30px,#ff9ad5 0 2.5px,transparent 3px);background-size:150px 150px;animation:bgDu 7s linear infinite}
+@keyframes bgDu{to{transform:translateY(150px)}}
 /* efectos de entrada de turno */
 #tfx{position:fixed;inset:0;pointer-events:none;z-index:12;display:flex;align-items:center;justify-content:center;opacity:0}
 #tfx.rayo{animation:fxRayo .6s ease-out}
@@ -271,7 +282,10 @@ body.ingame[data-bg="b_dulce"],.prev[data-bg="b_dulce"]{background:linear-gradie
 #grid.glitch{animation:fxGlitch .55s steps(2)}
 @keyframes fxGlitch{0%{transform:translate(0)}20%{transform:translate(-6px,2px);filter:hue-rotate(90deg) saturate(2)}40%{transform:translate(5px,-3px);clip-path:inset(10% 0 30% 0)}60%{transform:translate(-3px,0);filter:hue-rotate(-60deg)}80%{transform:translate(3px,2px);clip-path:inset(40% 0 5% 0)}100%{transform:translate(0);filter:none;clip-path:none}}
 #turnBox.zap{animation:shake .4s}
-[data-skin] .tile.hint{box-shadow:0 0 0 6px #4ade80,0 0 30px #4ade80!important}
+#tfx.foco{animation:fxFoco 1.3s ease-out;background:radial-gradient(circle at 50% 28%,rgba(255,240,200,.32),rgba(0,0,0,.55) 42%)}
+@keyframes fxFoco{0%{opacity:0}45%{opacity:1}55%{opacity:1}100%{opacity:0}}
+.prev[data-try]{cursor:pointer;position:relative}
+.prev[data-try]:after{content:"▶";position:absolute;right:8px;bottom:6px;font-size:12px;opacity:.6}
 #notes{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:5px;z-index:25;pointer-events:none;width:max-content;max-width:92vw}
 .note{background:rgba(20,15,45,.9);border:1px solid rgba(255,255,255,.18);padding:6px 12px;border-radius:999px;font-size:13px;font-weight:600;animation:tin .2s;box-shadow:0 6px 18px rgba(0,0,0,.35);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:92vw}
 .note.out{opacity:0;transition:opacity .4s}
@@ -482,6 +496,7 @@ body.ingame[data-bg="b_dulce"],.prev[data-bg="b_dulce"]{background:linear-gradie
   <button id="btnLeave2" class="btn ghost mt">Salir</button>
 </div></div>
 
+<div id="bgLayer"><span class="bgw"><i class="bgl"></i></span></div>
 <div id="tfx"></div>
 <div id="askOv" class="ov"><div class="card">
   <div class="big" id="askIcon">🚪</div>
@@ -612,24 +627,21 @@ const OPT = (() => {
 const saveOpts = () => { try{ localStorage.setItem('ca_opts', JSON.stringify(OPT)); }catch(e){} };
 // ---------- tienda: catálogo (de momento todo gratis) ----------
 const SHOP = [
-  {slot:'tiles', t:'Texturas de turno', d:'Así se ven los animales durante tu turno. ¡Todos lo ven!', items:[
-    {id:'t_neon', n:'Neón', e:'💡', price:0}, {id:'t_madera', n:'Madera', e:'🪵', price:0}, {id:'t_galaxia', n:'Galaxia', e:'🌌', price:0},
-    {id:'t_pixel', n:'Pixel', e:'👾', price:0}, {id:'t_oro', n:'Oro', e:'🏆', price:0}, {id:'t_hielo', n:'Hielo', e:'🧊', price:0}]},
+  {slot:'bg', t:'Fondos', d:'Un fondo con movimiento para tus partidas (solo lo ves tú).', items:[
+    {id:'b_atardecer', n:'Atardecer', e:'🌅', price:0}, {id:'b_oceano', n:'Océano', e:'🌊', price:0}, {id:'b_bosque', n:'Bosque', e:'🌲', price:0},
+    {id:'b_espacio', n:'Espacio', e:'🪐', price:0}, {id:'b_synth', n:'Synthwave', e:'🌆', price:0}, {id:'b_dulce', n:'Dulces', e:'🍭', price:0}]},
   {slot:'parts', t:'Partículas', d:'Lo que sale de cada animal que tocas en tu turno. ¡Todos lo ven!', items:[
     {id:'p_corazon', n:'Corazones', e:'💖', price:0}, {id:'p_estrella', n:'Estrellas', e:'⭐', price:0}, {id:'p_fuego', n:'Fuego', e:'🔥', price:0},
     {id:'p_nota', n:'Notas', e:'🎵', price:0}, {id:'p_burbuja', n:'Burbujas', e:'🫧', price:0}, {id:'p_confeti', n:'Confeti', e:'🎉', price:0}]},
-  {slot:'bg', t:'Fondos', d:'Tu fondo durante la partida (solo lo ves tú).', items:[
-    {id:'b_atardecer', n:'Atardecer', e:'🌅', price:0}, {id:'b_oceano', n:'Océano', e:'🌊', price:0}, {id:'b_bosque', n:'Bosque', e:'🌲', price:0},
-    {id:'b_espacio', n:'Espacio', e:'🪐', price:0}, {id:'b_synth', n:'Synthwave', e:'🌆', price:0}, {id:'b_dulce', n:'Dulces', e:'🍭', price:0}]},
-  {slot:'fx', t:'Efectos de turno', d:'La entrada que hace la pantalla cuando empieza tu turno. ¡Todos lo ven!', items:[
+  {slot:'fx', t:'Presentación', d:'Efecto y sonido cuando empieza tu turno. ¡Todos lo ven y lo oyen!', items:[
     {id:'f_rayo', n:'Rayo', e:'⚡', price:0}, {id:'f_ondas', n:'Ondas', e:'🌀', price:0}, {id:'f_fuegos', n:'Fuegos artificiales', e:'🎆', price:0},
-    {id:'f_glitch', n:'Glitch', e:'📺', price:0}, {id:'f_corona', n:'Corona', e:'👑', price:0}]},
+    {id:'f_glitch', n:'Glitch', e:'📺', price:0}, {id:'f_corona', n:'Corona', e:'👑', price:0}, {id:'f_redoble', n:'Redoble', e:'🥁', price:0}]},
 ];
 const SHOP_IDS = {}; SHOP.forEach(c => c.items.forEach(it => SHOP_IDS[it.id] = c.slot));
 // solo se aceptan cosas que existen en el catálogo, cada una en su lugar
 function cleanCos(c){
   const o = {}; if (!c || typeof c !== 'object') return o;
-  ['tiles', 'parts', 'bg', 'fx'].forEach(k => { if (typeof c[k] === 'string' && SHOP_IDS[c[k]] === k) o[k] = c[k]; });
+  ['parts', 'bg', 'fx'].forEach(k => { if (typeof c[k] === 'string' && SHOP_IDS[c[k]] === k) o[k] = c[k]; });
   return o;
 }
 function randomCos(){                       // los jugadores de relleno también "compraron" cosas
@@ -2448,7 +2460,6 @@ function renderGame(prev){
   const turnP = V.players.find(p => p.id === V.turn);
   const myTurn = V.phase === 'game' && V.turn === myId && !V.busy;
   $('#grid').classList.toggle('waiting', !myTurn);
-  $('#grid').dataset.skin = V.phase === 'game' && turnP && turnP.cos && turnP.cos.tiles || '';
   $('#turnBox').classList.toggle('mine', myTurn);
   $('#infoLen').textContent = `${diffOf(V).icon} ${V.mode === 'sync' ? '🥁 ' : ''}Cadena: ${V.seqLen}`;
   let txt = '', sub = '';
@@ -2661,15 +2672,48 @@ $('#leaveBtnG').onclick = () => ask('🚪', '¿Salir de la partida?',
   isHost ? 'Eres el anfitrión: si sales, la sala se cierra para todos.' : 'Perderás tu puntaje de esta partida.', 'Sí, salir', leave);
 
 // efecto de entrada cuando empieza el turno de alguien que lo tiene equipado
+// sonido de cada presentación (suena para todos cuando empieza el turno de quien la tiene)
+function presentSound(k){
+  try{
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    const c = actx, t = c.currentTime + .02, out = c.createGain(); out.gain.value = .5; out.connect(c.destination);
+    const tone = (f, at, d, type, v, f2) => {
+      const o = c.createOscillator(), g = c.createGain(); o.type = type || 'triangle';
+      o.frequency.setValueAtTime(f, at); if (f2) o.frequency.exponentialRampToValueAtTime(f2, at + d);
+      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v || .2, at + .01); g.gain.exponentialRampToValueAtTime(.001, at + d);
+      o.connect(g).connect(out); o.start(at); o.stop(at + d + .02);
+    };
+    if (k === 'f_rayo'){                                    // chasquido + trueno grave
+      drumNoise(c, t, out, 'highpass', 1800, .25, .9); drumNoise(c, t + .04, out, 'lowpass', 380, 1.3, .9); tone(70, t, 1.2, 'sine', .5, 32);
+    } else if (k === 'f_ondas'){                            // barrido que sube, como una ola
+      tone(260, t, .9, 'sine', .22, 780); tone(390, t + .08, .9, 'sine', .13, 1170); drumNoise(c, t, out, 'bandpass', 900, .8, .22);
+    } else if (k === 'f_fuegos'){                           // silbido y estallido, tres veces
+      for (let i = 0; i < 3; i++){ const at = t + i * .3; tone(900, at, .34, 'sine', .07, 1900); drumNoise(c, at + .36, out, 'lowpass', 1300, .4, .9); drumNoise(c, at + .38, out, 'highpass', 5000, .55, .22); }
+    } else if (k === 'f_glitch'){                           // pitidos digitales al azar
+      for (let i = 0; i < 7; i++) tone(200 + Math.random() * 1800, t + i * .05, .045, 'square', .06);
+      drumNoise(c, t + .37, out, 'bandpass', 3000, .08, .4);
+    } else if (k === 'f_corona'){                           // fanfarria: do-mi-sol-DO
+      [[523.25, 0, .16], [659.25, .15, .16], [783.99, .3, .16], [1046.5, .45, .7]].forEach(([f, d, l]) => { tone(f, t + d, l, 'triangle', .16); tone(f * 2, t + d, l * .8, 'sine', .04); });
+    } else if (k === 'f_redoble'){                          // redoble de tambor + platillo
+      for (let i = 0; i < 14; i++) drumNoise(c, t + i * .045, out, 'bandpass', 1900, .06, .15 + i * .03);
+      drumNoise(c, t + .66, out, 'highpass', 6000, 1.4, .55); tone(110, t + .66, .45, 'sine', .4, 55);
+    }
+    setTimeout(() => out.disconnect(), 3500);
+  }catch(e){}
+}
 function turnFx(s){
   const p = s.players.find(x => x.id === s.turn), k = p && p.cos && p.cos.fx;
-  if (!k || calmFx()) return;
+  if (!k) return;
+  presentSound(k);
+  if (calmFx()) return;
   const el = $('#tfx'); el.className = ''; el.textContent = ''; void el.offsetWidth;
-  if (k === 'f_rayo'){ el.className = 'rayo'; const t = $('#turnBox'); t.classList.remove('zap'); void t.offsetWidth; t.classList.add('zap'); beep(1400, .06, 'square', .05); }
+  if (k === 'f_rayo'){ el.className = 'rayo'; const t = $('#turnBox'); t.classList.remove('zap'); void t.offsetWidth; t.classList.add('zap'); }
   else if (k === 'f_ondas') tiles.forEach((t, i) => setTimeout(() => BG.tap(i, false), i * 70));
   else if (k === 'f_fuegos') BG.burst(Math.random() < .5 ? 'p_estrella' : 'p_confeti', 10);
   else if (k === 'f_glitch'){ const g = $('#grid'); g.classList.remove('glitch'); void g.offsetWidth; g.classList.add('glitch'); setTimeout(() => g.classList.remove('glitch'), 600); }
   else if (k === 'f_corona'){ el.textContent = '👑'; el.className = 'corona'; }
+  else if (k === 'f_redoble'){ el.className = 'foco'; const t = $('#turnBox'); setTimeout(() => { t.classList.remove('zap'); void t.offsetWidth; t.classList.add('zap'); }, 650); }
   setTimeout(() => { if (el.className !== '') { el.className = ''; el.textContent = ''; } }, 1200);
 }
 const calmFx = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2696,9 +2740,8 @@ function renderShop(){
   $('#shopTabs').querySelectorAll('button').forEach(b => b.onclick = () => { shopTab = +b.dataset.i; renderShop(); });
   $('#shopDesc').textContent = cat.d;
   const cur = COS.equip[cat.slot] || '';
-  const prev = it => cat.slot === 'tiles' ? `<div class="prev" data-skin="${it.id || ''}"><div class="tile" style="--c:#f4d35e"><span class="e">🐮</span></div></div>`
-    : cat.slot === 'bg' ? `<div class="prev" data-bg="${it.id || ''}" style="${it.id ? '' : 'background:radial-gradient(circle at 50% 0%,#3d2f85,#16112f 70%)'}"></div>`
-    : `<div class="prev">${it.e}</div>`;
+  const prev = it => cat.slot === 'bg' ? `<div class="prev" data-bg="${it.id || ''}" style="${it.id ? '' : 'background:radial-gradient(circle at 50% 0%,#3d2f85,#16112f 70%)'}"><span class="bgw"><i class="bgl"></i></span></div>`
+    : `<div class="prev" ${cat.slot === 'fx' && it.id ? `data-try="${it.id}" title="Probar"` : ''}>${it.e}</div>`;
   const list = [{id:'', n:'Normal', e:'⬜', price:0}].concat(cat.items);
   $('#shopGrid').innerHTML = list.map(it => {
     const own = !it.id || COS.owned.has(it.id), eq = cur === it.id;
@@ -2712,6 +2755,7 @@ function renderShop(){
     const id = b.dataset.buy; COS.owned.add(id); COS.equip[cat.slot] = id; beep(880, .08, 'triangle'); setTimeout(() => beep(1175, .1, 'triangle'), 90);
     saveCos(); toast('¡Conseguido y equipado!', 'good');
   });
+  $('#shopGrid').querySelectorAll('[data-try]').forEach(b => b.onclick = () => turnFx({players:[{id:'x', cos:{fx:b.dataset.try}}], turn:'x'}));
   $('#shopGrid').querySelectorAll('[data-eq]').forEach(b => b.onclick = () => {
     const id = b.dataset.eq; if (id) COS.equip[cat.slot] = id; else delete COS.equip[cat.slot]; saveCos();
   });
