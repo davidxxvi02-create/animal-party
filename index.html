@@ -79,6 +79,8 @@ label{display:block;font-size:13px;opacity:.7;margin:0 0 6px 4px}
 .pick .beats button:disabled{cursor:default}
 .pick .beats button:disabled:not(.sel){opacity:.45}
 .pick .desc{font-size:12px;opacity:.75;margin-top:8px;line-height:1.35}
+.pick .beats button{padding-left:2px;padding-right:2px}
+#diffCtl .beats button{font-size:13px}
 .tile .pts small{display:block;font-size:.45em;letter-spacing:.5px}
 #roundCtl{display:flex;align-items:center;justify-content:space-between;background:rgba(0,0,0,.2);border-radius:12px;padding:8px 10px;margin-bottom:14px}
 #roundCtl .step{display:flex;align-items:center;gap:12px}
@@ -92,6 +94,12 @@ label{display:block;font-size:13px;opacity:.7;margin:0 0 6px 4px}
 #infoSpeed{font-weight:800;font-size:15px;opacity:1}
 #infoSpeed.hurry{color:#ff6b6b;animation:hurry .5s ease-in-out infinite alternate}
 @keyframes hurry{to{transform:scale(1.15)}}
+#lastBar{position:fixed;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,#ff6b6b,#ffd166);transform-origin:left center;z-index:6;pointer-events:none;opacity:0;transition:opacity .3s;box-shadow:0 0 10px rgba(255,107,107,.7)}
+#lastBar.on{opacity:1}
+#infoSpeed{display:inline-block;min-width:3.2em;text-align:center;transition:color .2s}
+#infoSpeed.final{color:#ff6b6b;font-size:20px;line-height:15px;font-weight:900;text-shadow:0 0 12px rgba(255,80,80,.6)}
+#infoSpeed.tickPop{animation:tickPop .45s cubic-bezier(.2,1.5,.4,1)}
+@keyframes tickPop{0%{transform:scale(1.9);opacity:.4}100%{transform:scale(1);opacity:1}}
 #muteBtn{border:none;border-radius:999px;padding:4px 10px;background:rgba(255,255,255,.12);color:#fff;font-size:12px}
 #countOv{background:rgba(10,7,25,.88);z-index:40}
 #endOv{z-index:45;background:radial-gradient(circle at 50% 45%,rgba(55,28,105,.94),rgba(8,5,20,.98) 70%);flex-direction:column;overflow:hidden;opacity:0;transition:opacity .45s ease}
@@ -143,6 +151,7 @@ label{display:block;font-size:13px;opacity:.7;margin:0 0 6px 4px}
 .tile .n{font-size:max(13px,calc(var(--fs)*.22));font-weight:800;margin-top:4px}
 #grid.waiting .tile{filter:saturate(.55) brightness(.75)}
 .tile.flash{transform:scale(.92);filter:brightness(1.3) saturate(1.2)!important;box-shadow:0 0 0 5px #fff,0 0 34px var(--c)}
+.tile.held{transform:scale(.93);filter:brightness(1.25) saturate(1.2)!important;box-shadow:0 0 0 5px #fff,0 0 44px var(--c);transition:transform .05s}
 .tile.bad{background:#e63946!important;animation:shake .4s;filter:none!important}
 .tile.hint{box-shadow:0 0 0 6px #4ade80,0 0 30px #4ade80;filter:none!important}
 .tile.new{animation:pop .6s}
@@ -295,6 +304,11 @@ label{display:block;font-size:13px;opacity:.7;margin:0 0 6px 4px}
       </div>
       <div id="modeDesc" class="desc"></div>
     </div>
+    <div id="diffCtl" class="pick">
+      <div class="bhead"><span>Dificultad <small id="diffWho"></small></span></div>
+      <div class="beats"></div>
+      <div id="diffDesc" class="desc"></div>
+    </div>
     <div id="roundCtl">
       <span>Duración <small id="roundWho" style="opacity:.6;font-size:12px"></small></span>
       <div class="step"><button id="roundMinus">−</button><span id="roundVal">2 min</span><button id="roundPlus">+</button></div>
@@ -327,6 +341,7 @@ label{display:block;font-size:13px;opacity:.7;margin:0 0 6px 4px}
 </section>
 
 <div id="toasts"></div>
+<div id="lastBar"></div>
 
 <div id="countOv" class="ov">
   <div class="countBox">
@@ -522,7 +537,7 @@ const BEATS = [
    kick:[0,4,8,12], snare:[3,6,11,14], ghost:[], clap:[3,11], hat:[2,6,10,14], open:[],
    fill:[[13,180],[14,150],[15,120]]},
 ];
-const music = {on:false, beat:0, step:0, next:0, timer:null, out:null, speed:1, stopAt:0};
+const music = {on:false, beat:0, step:0, next:0, timer:null, out:null, speed:1, stopAt:0, press:0, last:0, drone:null};
 let musicMuted = localStorage.getItem('ca_mute') === '1';
 function noiseBuf(c){
   if (noiseBuf.b && noiseBuf.b.sampleRate === c.sampleRate) return noiseBuf.b;
@@ -559,6 +574,7 @@ function drumClap(c, t, out){
 }
 function musicStep(B, step, t){
   const c = actx, out = music.out, s = step % 16, lastBar = Math.floor(step / 16) % 4 === 3;
+  pressureStep(c, out, step, s, t);
   const fill = lastBar && B.fill.find(x => x[0] === s);
   if (fill){ drumTom(c, t, out, fill[1]); if (s === B.fill[0][0]) drumKick(c, t, out); return; }
   if (B.kick.includes(s)) drumKick(c, t, out);
@@ -568,6 +584,53 @@ function musicStep(B, step, t){
   if (B.open.includes(s)) drumNoise(c, t, out, 'highpass', 7000, .16, .14);
   else if (B.hat.includes(s)) drumNoise(c, t, out, 'highpass', 8000, .035, s % 4 === 0 ? .16 : .09);
   if (step === 0) drumNoise(c, t, out, 'highpass', 5000, .9, .12);   // platillo al inicio de cada vuelta
+}
+// ---------- capas de presión que se suman a la batería a medida que avanza la partida ----------
+// music.press va de 0 (inicio) a 1 (final); music.last = segundos que quedan (0 si no aplica)
+function pressureStep(c, out, step, s, t){
+  const p = music.press; if (p <= 0) return;
+  // 1) shaker en semicorcheas (desde el 25 %)
+  if (p > .25 && s % 2 === 1) drumNoise(c, t, out, 'bandpass', 6500, .03, .03 + .07 * (p - .25));
+  // 2) cada 2 compases, una "subida" de ruido que se abre (desde el 60 %)
+  if (p > .6 && step % 32 === 24){
+    const n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), len = 8 * 60 / (BEATS[music.beat].bpm * music.speed) / 4;
+    n.buffer = noiseBuf(c); f.type = 'bandpass'; f.Q.value = 2.5;
+    f.frequency.setValueAtTime(500, t); f.frequency.exponentialRampToValueAtTime(5000, t + len);
+    g.gain.setValueAtTime(.001, t); g.gain.exponentialRampToValueAtTime(.05 + .12 * (p - .6), t + len * .95); g.gain.linearRampToValueAtTime(0, t + len);
+    n.connect(f).connect(g).connect(out); n.start(t, Math.random() * .3); n.stop(t + len + .02);
+  }
+  // 3) latido (pum-pum) en los últimos 20 segundos
+  if (music.last && music.last <= 20 && (s === 0 || s === 8)){
+    [0, .16].forEach((d, k) => {
+      const o = c.createOscillator(), g = c.createGain();
+      o.frequency.setValueAtTime(70, t + d); o.frequency.exponentialRampToValueAtTime(38, t + d + .18);
+      g.gain.setValueAtTime(k ? .35 : .5, t + d); g.gain.exponentialRampToValueAtTime(.001, t + d + .22);
+      o.connect(g).connect(out); o.start(t + d); o.stop(t + d + .25);
+    });
+  }
+}
+// zumbido grave que va subiendo de tono y abriéndose (desde el 45 %)
+function updateDrone(){
+  if (!actx || !music.on || !music.out) return;
+  const p = music.press, want = p > .45;
+  if (want && !music.drone){
+    const c = actx, f = c.createBiquadFilter(), g = c.createGain();
+    f.type = 'lowpass'; f.Q.value = 6; f.frequency.value = 150; g.gain.value = 0;
+    const os = [0, 7, 12.05].map(semi => { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 55 * Math.pow(2, semi / 12); o.connect(f); o.start(); return o; });
+    const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = .5; lg.gain.value = 60; lfo.connect(lg).connect(f.frequency); lfo.start();
+    f.connect(g).connect(music.out);
+    music.drone = {os, f, g, lfo};
+  }
+  const d = music.drone; if (!d) return;
+  const t = actx.currentTime, k = want ? (p - .45) / .55 : 0;
+  d.g.gain.setTargetAtTime(want ? .03 + .07 * k : 0, t, .4);
+  d.f.frequency.setTargetAtTime(150 + 650 * k, t, .4);
+  d.os.forEach((o, i) => o.detune.setTargetAtTime(k * 500 + (i - 1) * 6, t, .6));   // sube hasta ~5 semitonos
+  d.lfo.frequency.setTargetAtTime(.5 + 3.5 * k, t, .5);
+}
+function killDrone(){
+  const d = music.drone; music.drone = null; if (!d || !actx) return;
+  try{ d.g.gain.setTargetAtTime(0, actx.currentTime, .05); setTimeout(() => { d.os.forEach(o => o.stop()); d.lfo.stop(); d.g.disconnect(); }, 400); }catch(e){}
 }
 // público decepcionado ("aaawww"): muchas voces que bajan de tono + murmullo
 let crowdBuf = null;
@@ -634,6 +697,7 @@ function musicStart(beat, when, bars){
 }
 function musicStop(now){
   clearInterval(music.timer); music.timer = null; music.on = false; music.stopAt = 0;
+  killDrone(); music.press = 0; music.last = 0;
   const o = music.out; music.out = null;
   if (o && actx){ try{ o.gain.setTargetAtTime(0, actx.currentTime, now ? .01 : .12); setTimeout(() => o.disconnect(), 800); }catch(e){} }
   updateMusicBtns();
@@ -798,7 +862,7 @@ function createRoom(){
   peer.on('open', id => {
     myId = id;
     S = {code, max:4, phase:'lobby', players:[{id, name, ready:false, alive:true, host:true, connected:true}],
-         seq:[], turn:null, idx:0, unlocked:4, winner:null, busy:false, timerTotal:1, beat:0, mins:2, mode:'normal', rhythm:[], cur:[], turnNo:0, pub:false, leader:id};
+         seq:[], turn:null, idx:0, unlocked:4, winner:null, busy:false, timerTotal:1, beat:0, mins:2, mode:'normal', rhythm:[], cur:[], turnNo:0, pub:false, leader:id, diff:1};
     unbusy(); broadcast(); botLoop();
   });
   peer.on('connection', c => {
@@ -855,7 +919,7 @@ function pub(){
   const o = Object.assign({}, S);
   o.players = S.players.map(p => Object.assign({}, p));
   o.seqLen = S.seq.length; delete o.seq;       // la cadena no se envía: ¡hay que memorizarla!
-  delete o.rhythm; delete o.cur;               // el ritmo tampoco: hay que escucharlo
+  delete o.rhythm; delete o.cur; delete o.holds; delete o.curHolds; delete o.lastTap; delete o.addHold;               // el ritmo tampoco: hay que escucharlo
   o.timeLeft = gameEnd ? Math.max(0, gameEnd - Date.now()) : 0;
   o.timeTotal = S.mins * 60000;
   o.timerMs = hostDeadline ? Math.max(0, hostDeadline - Date.now()) : 0;
@@ -871,7 +935,17 @@ function sendFx(fx){
   conns.forEach(c => { if (c.open) c.send(fx); });
   onFx(fx);
 }
-const tapMs = () => Math.max(900, 3000 - S.seq.length * 110);
+// Dificultad: cómo avanza la partida (tiempo por toque y cuánto se aprieta con el reloj,
+// cuánto acelera la música, margen del modo sincronización y cuándo aparecen más animales)
+const DIFFS = [
+  {n:'Fácil',   icon:'🌱', base:3800, step:90,  min:1300, squeeze:.10, music:.25, tol:.36, unlock:[6, 12, 18], desc:'Más tiempo por toque y la música acelera poco.'},
+  {n:'Normal',  icon:'🔥', base:3000, step:110, min:900,  squeeze:.20, music:.50, tol:.28, unlock:[5, 10, 15], desc:'El ritmo y el tiempo se aprietan poco a poco.'},
+  {n:'Difícil', icon:'💀', base:2600, step:120, min:750,  squeeze:.30, music:.75, tol:.22, unlock:[4, 8, 12],  desc:'Menos tiempo, la música acelera mucho y los animales nuevos salen antes.'},
+  {n:'Extremo', icon:'☠️', base:2200, step:130, min:600,  squeeze:.40, music:1.0, tol:.18, unlock:[3, 6, 9],   desc:'Para valientes: casi sin margen y la música termina al doble de velocidad.'},
+];
+const diffOf = s => DIFFS[s && s.diff != null ? s.diff : 1] || DIFFS[1];
+const hostProg = () => gameEnd ? Math.max(0, Math.min(1, 1 - (gameEnd - Date.now()) / (S.mins * 60000))) : 0;
+const tapMs = () => { const d = diffOf(S); return Math.max(d.min, (d.base - S.seq.length * d.step) * (1 - d.squeeze * hostProg())); };
 function setTimer(ms){
   clearTimeout(hostTimer);
   hostDeadline = Date.now() + ms; S.timerTotal = ms;
@@ -914,6 +988,9 @@ function handle(id, msg){
     case 'mode':
       if (id === S.leader && S.phase === 'lobby'){ S.mode = msg.v === 'sync' ? 'sync' : 'normal'; broadcast(); }
       return;
+    case 'diff':
+      if (id === S.leader && S.phase === 'lobby'){ S.diff = Math.min(DIFFS.length - 1, Math.max(0, msg.v|0)); broadcast(); }
+      return;
     case 'mins':
       if (id === S.leader && S.phase === 'lobby'){ S.mins = Math.min(MAX_M, Math.max(MIN_M, msg.v|0)); broadcast(); }
       return;
@@ -943,6 +1020,8 @@ function handle(id, msg){
       if (bots.has(t.id)) bots.get(t.id).leadSince = Date.now();
       broadcast(); return;
     }
+    case 'rel':
+      processRelease(id, msg.a|0, msg.dur); return;
     case 'tap':
       processTap(id, msg.a|0, msg.dt); return;
     case 'lobby':
@@ -964,12 +1043,12 @@ function dropPlayer(id){
     p.alive = false;                      // ya no recibe turnos
     sendFx({kind:'left', name:p.name});
     if (S.players.filter(x => x.alive).length < 2){ finish(); return; }
-    if (S.turn === id){ clearTimer(); S.seq = []; S.idx = 0; S.rhythm = []; S.busy = true; broadcast(); setTimeout(() => { if (S && S.phase === 'game') nextTurn(id); }, 1200); }
+    if (S.turn === id){ clearTimer(); S.seq = []; S.idx = 0; S.rhythm = []; S.holds = []; S.busy = true; broadcast(); setTimeout(() => { if (S && S.phase === 'game') nextTurn(id); }, 1200); }
     else broadcast();
   } else broadcast();
 }
 function startGame(){
-  S.phase = 'game'; S.seq = []; S.idx = 0; S.unlocked = 4; S.winner = null; S.ended = false; S.rhythm = []; S.cur = [];
+  S.phase = 'game'; S.seq = []; S.idx = 0; S.unlocked = 4; S.winner = null; S.ended = false; S.rhythm = []; S.cur = []; S.holds = []; S.curHolds = []; S.lastTap = null; S.addHold = null;
   S.players.forEach(p => { p.alive = true; p.score = 0; p.hits = 0; p.fails = 0; p.turns = 0; p.best = 0; });
   gameEnd = 0;
   bots.forEach((b, id) => {                       // muy de vez en cuando alguien se desconecta a mitad de partida
@@ -994,7 +1073,7 @@ function nextAlive(fromId){
   return null;
 }
 function startTurn(pid){
-  S.turn = pid; S.idx = 0; S.busy = false; S.turnNo = (S.turnNo || 0) + 1; S.cur = [];
+  S.turn = pid; S.idx = 0; S.busy = false; S.turnNo = (S.turnNo || 0) + 1; S.cur = []; S.curHolds = []; S.lastTap = null;
   setTimer(tapMs() + 1800);
   broadcast();
   if (bots.has(pid)) botTurn(pid, S.turnNo);
@@ -1006,7 +1085,7 @@ const syncWait = k => {
 };
 // ¿El intervalo dt (ms) se parece al del jugador anterior? → 'perfect' | 'good' | 'early' | 'late'
 function judge(dt, ref){
-  const tol = Math.max(SYNC_MIN_TOL, ref * SYNC_TOL), err = dt - ref;
+  const tol = Math.max(SYNC_MIN_TOL, ref * diffOf(S).tol), err = dt - ref;
   if (Math.abs(err) <= tol * .4) return 'perfect';
   if (Math.abs(err) <= tol) return 'good';
   return err < 0 ? 'early' : 'late';
@@ -1029,6 +1108,7 @@ function processTap(id, a, dt){
         }
         if (grade === 'perfect') pts = PTS_HIT + 1;
       }
+      S.lastTap = {id, a, k:S.idx, repeat:true, turnNo:S.turnNo};
       S.idx++; tp.hits++; tp.score += pts;
       sendFx({kind:'tap', a, ok:true, by:id, pts, grade});
       setTimer(S.idx === S.seq.length ? tapMs() + 600 : syncWait(S.idx));
@@ -1040,13 +1120,43 @@ function processTap(id, a, dt){
   } else {
     S.seq.push(a); S.idx++; clearTimer(); S.busy = true;
     S.rhythm = S.cur.slice();                           // el siguiente debe copiar este ritmo
+    S.holds = (S.curHolds || []).slice(0, S.seq.length - 1);   // ...y cuánto sostuvo cada nota
+    S.lastTap = null; S.addHold = {id, a, k:S.seq.length - 1};   // cuánto sostiene la nota nueva se sabe al soltarla
     tp.hits++; tp.score += PTS_HIT + PTS_BONUS; tp.best = Math.max(tp.best, S.seq.length);
     sendFx({kind:'tap', a, ok:true, by:id, added:true, pts:PTS_HIT + PTS_BONUS});
     const L = S.seq.length;
-    const target = L >= 15 ? 10 : L >= 10 ? 8 : L >= 5 ? 6 : 4;
+    const U = diffOf(S).unlock, target = L >= U[2] ? 10 : L >= U[1] ? 8 : L >= U[0] ? 6 : 4;
     if (target > S.unlocked){ S.unlocked = target; sendFx({kind:'unlock', n:target}); }
     broadcast();
     setTimeout(() => { if (S && S.phase === 'game') nextTurn(id); }, 900);
+  }
+}
+// Modo sincronización: notas sostenidas. Al soltar se sabe cuánto duró la nota.
+// Si el anterior la sostuvo (nota larga), hay que sostenerla parecido: soltarla muy pronto es fallo,
+// y sostenerla bien da +1. La duración de cada nota pasa a ser la referencia para el siguiente.
+const LONG_HOLD = 380;
+function processRelease(id, a, dur){
+  if (!S || S.phase !== 'game') return;
+  dur = Math.max(0, Math.min(6000, +dur || 0));
+  sendFx({kind:'rel', by:id, a});                            // los demás dejan de oír esa nota
+  if (S.mode !== 'sync') return;
+  const ah = S.addHold;
+  if (ah && ah.id === id && ah.a === a){ S.holds[ah.k] = dur; S.addHold = null; return; }
+  const L = S.lastTap;
+  if (!L || L.id !== id || L.a !== a || L.done) return;
+  L.done = true;
+  if (S.turn !== id || S.turnNo !== L.turnNo || S.ended) return;
+  S.curHolds[L.k] = dur;
+  const ref = S.holds[L.k] || 0;
+  if (ref >= LONG_HOLD){
+    if (dur < ref * .55){
+      sendFx({kind:'tap', a, ok:false, by:id, offbeat:'short'});
+      fail(id, 'soltó la nota muy rápido'); return;
+    }
+    if (Math.abs(dur - ref) <= ref * diffOf(S).tol + 60){
+      const tp = find(id); tp.score += 1;
+      sendFx({kind:'hold', a, by:id, pts:1}); broadcast();
+    }
   }
 }
 // Fallar no elimina: resta puntos y la cadena vuelve a empezar con el siguiente jugador.
@@ -1055,7 +1165,7 @@ function fail(id, reason){
   clearTimer(); S.busy = true;
   p.fails++; p.score -= PTS_FAIL;
   sendFx({kind:'fail', id, name:p.name, reason, pts:-PTS_FAIL, chain:S.seq.length});
-  S.seq = []; S.idx = 0; S.rhythm = [];
+  S.seq = []; S.idx = 0; S.rhythm = []; S.holds = []; S.lastTap = null; S.addHold = null;
   broadcast();
   setTimeout(() => { if (S && S.phase === 'game') nextTurn(id); }, 1800);
 }
@@ -1282,9 +1392,20 @@ function botLoop(){
 async function botTurn(id, tn){
   const b = bots.get(id); if (!b) return;
   const alive = () => S && S.phase === 'game' && !S.ended && S.turn === id && S.turnNo === tn && !S.busy && bots.has(id);
-  const seq = S.seq.slice(), rh = S.rhythm.slice(), sync = S.mode === 'sync', L = seq.length;
+  const seq = S.seq.slice(), rh = S.rhythm.slice(), holds = (S.holds || []).slice(), sync = S.mode === 'sync', L = seq.length;
   let last = 0;
-  const tap = a => { const now = performance.now(); const dt = last ? Math.round(now - last) : 0; last = now; processTap(id, a, dt); };
+  // en modo sincronización también sostiene las notas (y las suelta) como una persona
+  const tap = (a, hold) => {
+    const now = performance.now(); const dt = last ? Math.round(now - last) : 0; last = now;
+    processTap(id, a, dt);
+    if (sync) setTimeout(() => processRelease(id, a, Math.round(hold)), hold);
+  };
+  const holdFor = k => {
+    const ref = holds[k] || 0;
+    let h = ref >= LONG_HOLD ? ref * (1 + gauss() * b.syncSd) : rnd(70, 170);
+    if (rh[k]) h = Math.min(h, rh[k] - 40);
+    return Math.max(60, h);
+  };
   const speedUp = 1 - Math.min(.25, L * .012);           // con cadenas largas se apura un poco
   await sleep(b.react * rnd(.8, 1.25));
   for (let k = 0; k < L; k++){
@@ -1305,9 +1426,9 @@ async function botTurn(id, tn){
       const nb = [seq[k + 1], seq[k - 1]].filter(x => x != null && x !== seq[k]);
       let wrong = nb.length && Math.random() < .55 ? nb[Math.floor(Math.random() * nb.length)] : Math.floor(Math.random() * S.unlocked);
       if (wrong === seq[k]) wrong = (seq[k] + 1 + Math.floor(Math.random() * (S.unlocked - 1))) % S.unlocked;
-      tap(wrong); return;
+      tap(wrong, rnd(80, 160)); return;
     }
-    tap(seq[k]);
+    tap(seq[k], holdFor(k));
   }
   if (!alive()) return;
   await sleep(L ? b.gap * rnd(.9, 1.8) : 0);              // elige qué animal agregar
@@ -1318,7 +1439,7 @@ async function botTurn(id, tn){
   else if (r < .55) add = b.fav % U;
   else if (L && r < .65) add = seq[L - 1];
   else add = Math.floor(Math.random() * U);
-  tap(add);
+  tap(add, Math.random() < .3 ? rnd(420, 1000) : rnd(70, 170));   // a veces deja una nota larga
 }
 
 // ---------- vista (todos) ----------
@@ -1397,8 +1518,14 @@ function renderLobby(){
     b.onclick = () => act({t:'mode', v:b.dataset.m});
   });
   $('#modeDesc').textContent = vm === 'sync'
-    ? 'Debes repetir la cadena con el mismo ritmo con que la tocó el anterior. Si te adelantas o te atrasas, pierdes. Tocar justo a tiempo da +1 extra.'
+    ? 'Repite la cadena con el mismo ritmo que el anterior. Deja presionado un animal para sostener la nota como un piano: si el anterior la sostuvo, tú también debes hacerlo. Tocar o sostener justo da +1 extra.'
     : 'Repite la cadena en orden a tu propio ritmo y agrega un animal.';
+  const vd = V.diff != null ? V.diff : 1;
+  $('#diffWho').textContent = lead ? '(tú eliges)' : '(elige el anfitrión)';
+  $('#diffCtl .beats').innerHTML = DIFFS.map((d, i) =>
+    `<button data-d="${i}" class="${i === vd ? 'sel' : ''}" ${lead ? '' : 'disabled'}>${d.icon} ${d.n}</button>`).join('');
+  $('#diffCtl .beats').querySelectorAll('button').forEach(b => b.onclick = () => act({t:'diff', v:+b.dataset.d}));
+  $('#diffDesc').textContent = DIFFS[vd].desc;
   $('#roundVal').textContent = V.mins + ' min';
   $('#roundWho').textContent = lead ? '' : '(elige el anfitrión)';
   $('#roundMinus').style.visibility = $('#roundPlus').style.visibility = lead ? 'visible' : 'hidden';
@@ -1436,7 +1563,8 @@ function buildGrid(n){
     b.className = 'tile' + (animate ? ' new' : '');
     b.style.setProperty('--c', a.c);
     b.innerHTML = `<span class="e">${a.e}</span><span class="n">${a.n}</span>`;
-    b.addEventListener('pointerdown', ev => { ev.preventDefault(); press(i); });
+    b.addEventListener('pointerdown', ev => { ev.preventDefault(); try{ b.setPointerCapture(ev.pointerId); }catch(e){} press(i); });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => b.addEventListener(n, () => release(i)));
     g.appendChild(b); tiles[i] = b;
   }
   for (let i = n; i < builtCount; i++){ tiles[i].remove(); }
@@ -1676,6 +1804,62 @@ function flash(i, cls, ms=260){
   t.classList.remove(cls); void t.offsetWidth; t.classList.add(cls);
   setTimeout(() => t.classList.remove(cls), ms);
 }
+// ---------- notas sostenidas tipo piano (modo sincronización) ----------
+let pianoRev = null;
+function pianoBus(){
+  if (pianoRev && pianoRev.context === actx) return pianoRev;
+  const c = actx, ir = c.createBuffer(2, c.sampleRate * 1.8, c.sampleRate);
+  for (let ch = 0; ch < 2; ch++){ const d = ir.getChannelData(ch); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3); }
+  const cv = c.createConvolver(); cv.buffer = ir;
+  const wet = c.createGain(); wet.gain.value = .3; cv.connect(wet).connect(c.destination);
+  return pianoRev = cv;
+}
+function pianoStart(i){
+  try{
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    const c = actx, t = c.currentTime, f = ANIMALS[i].f;
+    const g = c.createGain(), lp = c.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.setValueAtTime(f * 7, t); lp.frequency.setTargetAtTime(f * 3, t + .02, .5);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.3, t + .006);
+    g.gain.setTargetAtTime(.14, t + .012, .3); g.gain.setTargetAtTime(.04, t + 1, 2.2);   // ataque, caída y sostenido que se apaga lento
+    lp.connect(g); g.connect(c.destination); g.connect(pianoBus());
+    const os = [[1, 1, -4], [1, .6, 4], [2, .38, 0], [3, .16, 2], [4, .07, 0]].map(([h, v, det]) => {
+      const o = c.createOscillator(), og = c.createGain();
+      o.type = h === 1 ? 'triangle' : 'sine'; o.frequency.value = f * h; o.detune.value = det; og.gain.value = v;
+      o.connect(og).connect(lp); o.start(t); return o;
+    });
+    drumNoise(c, t, g, 'bandpass', 2600, .03, .25);          // golpe del martillo
+    return {g, os};
+  }catch(e){ return null; }
+}
+function pianoStop(v){
+  if (!v || !actx) return;
+  try{
+    const t = actx.currentTime;
+    v.g.gain.cancelScheduledValues(t); v.g.gain.setValueAtTime(v.g.gain.value, t); v.g.gain.setTargetAtTime(0, t, .08);
+    v.os.forEach(o => o.stop(t + .6)); setTimeout(() => v.g.disconnect(), 900);
+  }catch(e){}
+}
+const held = {};                                             // animal → nota sonando
+function sustainOn(i, by){
+  sustainOff(i);
+  held[i] = {v: pianoStart(i), by, timer: setTimeout(() => sustainOff(i), 5000)};
+  if (tiles[i]) tiles[i].classList.add('held');
+}
+function sustainOff(i){
+  const h = held[i]; if (!h) return;
+  clearTimeout(h.timer); pianoStop(h.v); delete held[i];
+  if (tiles[i]) tiles[i].classList.remove('held');
+}
+const allSustainOff = () => Object.keys(held).forEach(k => sustainOff(+k));
+const myHolds = {};                                          // lo que yo estoy sosteniendo
+function release(i){
+  const h = myHolds[i]; if (!h) return;
+  delete myHolds[i];
+  sustainOff(i);
+  act({t:'rel', a:i, dur:Math.round(performance.now() - h.t)});
+}
 // tiempo entre toques (se mide en el propio dispositivo para que la red no afecte el ritmo)
 let lastTapAt = 0, tapTurnNo = -1;
 function press(i){
@@ -1686,9 +1870,10 @@ function press(i){
   lastTapAt = now;
   playAnimal(i);
   flash(i, 'flash');
+  if (V.mode === 'sync'){ sustainOn(i, myId); myHolds[i] = {t:now}; }
   act({t:'tap', a:i, dt});
 }
-const GRADE_TXT = {perfect:'¡Justo!', good:'Bien', early:'¡Temprano!', late:'¡Tarde!'};
+const GRADE_TXT = {perfect:'¡Justo!', good:'Bien', early:'¡Temprano!', late:'¡Tarde!', short:'¡Soltaste!'};
 function floatPts(i, pts, label){
   const t = tiles[i]; if (!t) return;
   const s = document.createElement('span'); s.className = 'pts ' + (pts > 0 ? 'up' : 'down');
@@ -1698,7 +1883,7 @@ function floatPts(i, pts, label){
 function onFx(fx){
   if (fx.kind === 'tap'){
     if (fx.ok){
-      if (fx.by !== myId){ playAnimal(fx.a); flash(fx.a, 'flash'); }
+      if (fx.by !== myId){ playAnimal(fx.a); flash(fx.a, 'flash'); if (V && V.mode === 'sync') sustainOn(fx.a, fx.by); }
       if (fx.pts) floatPts(fx.a, fx.pts, fx.grade ? GRADE_TXT[fx.grade] : '');
     } else if (fx.offbeat){
       if (fx.by !== myId) playAnimal(fx.a);
@@ -1714,6 +1899,7 @@ function onFx(fx){
       if (fx.expected != null) setTimeout(() => flash(fx.expected, 'hint', 900), 250);
     }
   } else if (fx.kind === 'fail'){
+    allSustainOff(); Object.keys(myHolds).forEach(k => delete myHolds[k]);
     crowdAww(); buzz();
     const who = fx.id === myId ? 'Fallaste' : `${fx.name} falló`;
     toast(`😩 ${who} (${fx.reason}) · −${Math.abs(fx.pts)} puntos`, 'bad', 2000);
@@ -1723,10 +1909,14 @@ function onFx(fx){
   } else if (fx.kind === 'unlock'){
     toast(`🔥 ¡Más intensidad! Ahora hay ${fx.n} animales`, 'good', 2000);
     [523, 659, 784].forEach((f, k) => setTimeout(() => beep(f, .12, 'triangle'), k * 110));
+  } else if (fx.kind === 'rel'){
+    if (fx.by !== myId && held[fx.a] && held[fx.a].by === fx.by) sustainOff(fx.a);
+  } else if (fx.kind === 'hold'){
+    floatPts(fx.a, fx.pts, 'Sostenido');
   } else if (fx.kind === 'lobbymsg'){
     if (V && V.phase === 'lobby') lobbyNote(fx.txt);
   } else if (fx.kind === 'results'){
-    endCinematic(() => showResults(fx));
+    allSustainOff(); endCinematic(() => showResults(fx));
   } else if (fx.kind === 'start'){
     $('#overOv').classList.remove('show');
     countIn(fx.beat || 0);
@@ -1741,7 +1931,7 @@ function renderGame(prev){
   const myTurn = V.phase === 'game' && V.turn === myId && !V.busy;
   $('#grid').classList.toggle('waiting', !myTurn);
   $('#turnBox').classList.toggle('mine', myTurn);
-  $('#infoLen').textContent = `${V.mode === 'sync' ? '🥁 ' : ''}Cadena: ${V.seqLen}`;
+  $('#infoLen').textContent = `${diffOf(V).icon} ${V.mode === 'sync' ? '🥁 ' : ''}Cadena: ${V.seqLen}`;
   let txt = '', sub = '';
   if (V.phase === 'game'){
     if (V.turn === myId){
@@ -1779,26 +1969,59 @@ function showResults(fx){
   $('#overOv').classList.add('show');
   if (won_) [523, 659, 784, 1046].forEach((f, k) => setTimeout(() => beep(f, .18, 'triangle'), k * 130));
 }
-(function tick(){
+(function tick(now){
+  now = now || performance.now();
   const f = $('#timerFill');
   if (V && V.phase === 'game' && V.timerMs > 0 && !V.busy){
     const r = Math.max(0, Math.min(1, (localDeadline - performance.now()) / localTotal));
     f.style.width = (r * 100) + '%';
     f.style.background = r > .5 ? '#4ade80' : r > .25 ? '#ffd166' : '#e63946';
   } else f.style.width = '0%';
-  // reloj de la partida + la música acelera con el tiempo (hasta 1.5x al final)
-  const clock = $('#infoSpeed');
+  // reloj de la partida + la música acelera (según la dificultad) y suma capas de presión
+  const clock = $('#infoSpeed'), bar = $('#lastBar');
   if (V && V.phase === 'game'){
     if (localEnd){
       const left = Math.max(0, localEnd - performance.now());
-      const s = Math.ceil(left / 1000);
-      clock.textContent = `⏱ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-      clock.classList.toggle('hurry', s <= 10);
-      music.speed = 1 + .5 * Math.min(1, 1 - left / localTotalGame);
-    } else { clock.textContent = `⏱ ${V.mins}:00`; clock.classList.remove('hurry'); }
-  }
+      const s = Math.ceil(left / 1000), prog = Math.min(1, 1 - left / localTotalGame);
+      const final = s <= 10 && s > 0;
+      if (final){
+        if (clock.dataset.n !== String(s)){                    // cambió el número: pulso + sonido
+          clock.dataset.n = s; clock.textContent = s;
+          clock.classList.remove('tickPop'); void clock.offsetWidth; clock.classList.add('tickPop');
+          countTick(s);
+        }
+      } else { clock.dataset.n = ''; clock.textContent = `⏱ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
+      clock.classList.toggle('final', final);
+      clock.classList.toggle('hurry', false);
+      bar.classList.toggle('on', final);
+      if (final) bar.style.transform = `scaleX(${left / 10000})`;
+      music.speed = 1 + diffOf(V).music * prog;
+      music.press = prog; music.last = left / 1000;
+    } else { clock.dataset.n = ''; clock.textContent = `⏱ ${V.mins}:00`; clock.classList.remove('hurry', 'final'); bar.classList.remove('on'); music.press = 0; music.last = 0; }
+    if (!tick.d || now - tick.d > 250){ tick.d = now; updateDrone(); }
+  } else bar.classList.remove('on');
   requestAnimationFrame(tick);
 })();
+// sonido de cada número de la cuenta final: golpe sordo grave + tic suave, sube un poco de tono al acercarse a 0
+function countTick(n){
+  try{
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const c = actx, t = c.currentTime + .01, k = (10 - n) / 9, strong = n <= 3;
+    const o = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 400;
+    o.frequency.setValueAtTime(95 + 60 * k, t); o.frequency.exponentialRampToValueAtTime(50 + 30 * k, t + .25);
+    g.gain.setValueAtTime(strong ? .42 : .28, t); g.gain.exponentialRampToValueAtTime(.001, t + .35);
+    o.connect(lp).connect(g).connect(c.destination); o.start(t); o.stop(t + .4);
+    drumNoise(c, t, c.destination, 'bandpass', 2200 + 1200 * k, .025, strong ? .12 : .07);
+    if (strong){                                             // en 3, 2, 1: un "aire" que se tensa
+      const n2 = c.createBufferSource(), f = c.createBiquadFilter(), g2 = c.createGain();
+      n2.buffer = noiseBuf(c); f.type = 'bandpass'; f.Q.value = 4;
+      f.frequency.setValueAtTime(800, t); f.frequency.exponentialRampToValueAtTime(3000, t + .7);
+      g2.gain.setValueAtTime(.001, t); g2.gain.exponentialRampToValueAtTime(.06, t + .6); g2.gain.linearRampToValueAtTime(0, t + .75);
+      n2.connect(f).connect(g2).connect(c.destination); n2.start(t); n2.stop(t + .8);
+    }
+  }catch(e){}
+}
 let wake = null;
 async function requestWake(){ try{ if ('wakeLock' in navigator && !wake) wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => wake = null); }catch(e){} }
 
