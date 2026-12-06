@@ -68,6 +68,9 @@ label{display:block;font-size:13px;opacity:.7;margin:0 0 6px 4px}
 .tile .pts.up{color:#fff}
 .tile .pts.down{color:#ffdddd}
 @keyframes ptsUp{from{opacity:1;transform:translate(-50%,0) scale(.8)}to{opacity:0;transform:translate(-50%,-70%) scale(1.2)}}
+#infoSpeed{font-weight:800;font-size:15px;opacity:1}
+#infoSpeed.hurry{color:#ff6b6b;animation:hurry .5s ease-in-out infinite alternate}
+@keyframes hurry{to{transform:scale(1.15)}}
 #muteBtn{border:none;border-radius:999px;padding:4px 10px;background:rgba(255,255,255,.12);color:#fff;font-size:12px}
 #countOv{background:rgba(10,7,25,.88);z-index:40}
 .countBox{display:flex;flex-direction:column;align-items:center;gap:6px}
@@ -149,7 +152,7 @@ label{display:block;font-size:13px;opacity:.7;margin:0 0 6px 4px}
       <button id="btnJoin" class="btn blue" style="width:auto;padding:0 22px">Unirse</button>
     </div>
     <div class="how">
-      <b>Cómo se juega:</b> el primero toca un animal. El siguiente repite la cadena y agrega uno más, y así cada turno. Cada animal bien tocado suma <b>+1</b> y agregar uno nuevo suma <b>+3</b>. Si te equivocas o se te acaba el tiempo, pierdes <b>−5</b> y la cadena empieza de nuevo. Cada vez va más rápido y aparecen más animales. ¡Gana quien tenga más puntos al final de las rondas! (mínimo 2 jugadores)
+      <b>Cómo se juega:</b> el primero toca un animal. El siguiente repite la cadena y agrega uno más, y así cada turno. Cada animal bien tocado suma <b>+1</b> y agregar uno nuevo suma <b>+3</b>. Si te equivocas o se te acaba el tiempo, pierdes <b>−5</b> y la cadena empieza de nuevo. Cada vez va más rápido y aparecen más animales. ¡Gana quien tenga más puntos cuando se acabe el tiempo! (mínimo 2 jugadores)
     </div>
   </div>
 </section>
@@ -167,8 +170,8 @@ label{display:block;font-size:13px;opacity:.7;margin:0 0 6px 4px}
       <div class="step"><button id="maxMinus">−</button><span id="maxVal">4</span><button id="maxPlus">+</button></div>
     </div>
     <div id="roundCtl">
-      <span>Rondas <small id="roundWho" style="opacity:.6;font-size:12px"></small></span>
-      <div class="step"><button id="roundMinus">−</button><span id="roundVal">5</span><button id="roundPlus">+</button></div>
+      <span>Duración <small id="roundWho" style="opacity:.6;font-size:12px"></small></span>
+      <div class="step"><button id="roundMinus">−</button><span id="roundVal">2 min</span><button id="roundPlus">+</button></div>
     </div>
     <div id="beatCtl">
       <div class="bhead"><span>Base musical <small id="beatWho"></small></span><button id="beatPrev">▶ Escuchar</button></div>
@@ -235,7 +238,7 @@ const ANIMALS = [
 const PREFIX = 'cadena-animal-v1-';
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const MIN_P = 2, MAX_P = 8;
-const MIN_R = 3, MAX_R = 10;                         // rondas por partida
+const MIN_M = 1, MAX_M = 5;                          // minutos por partida
 const PTS_HIT = 1, PTS_BONUS = 3, PTS_FAIL = 5;      // +1 por acierto, +3 al agregar, −5 al fallar
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -245,6 +248,8 @@ let V = null;             // estado visto (todos)
 let S = null;             // estado autoritativo (solo anfitrión)
 const conns = new Map();  // anfitrión: id -> conexión
 let hostTimer = null, hostDeadline = 0;
+let gameEnd = 0, gameTimer = null;          // anfitrión: fin de la partida por tiempo
+let localEnd = 0, localTotalGame = 1;       // todos: cuenta regresiva de la partida
 let localDeadline = 0, localTotal = 1;
 
 // ---------- utilidades UI ----------
@@ -272,12 +277,19 @@ function beep(freq, dur=.15, type='sine', vol=.18){
 // ---------- voces melódicas de los animales (voz cantada + campanita) ----------
 function sing(c, t, out, o){
   const dur = o.dur, f0 = o.f;
-  const osc = c.createOscillator(); osc.type = o.src || 'sawtooth';
-  osc.frequency.setValueAtTime(f0 * Math.pow(2, -(o.scoop || 0) / 12), t);
-  osc.frequency.linearRampToValueAtTime(f0, t + .05);
-  const [vr, vd] = o.vib || [5.5, .006];
-  const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = vr; lg.gain.value = f0 * vd;
-  lfo.connect(lg).connect(osc.frequency);
+  // efecto "autotune": la nota entra de golpe (20 ms), vibrato mínimo y voces dobladas (unísono + octava)
+  const oscs = [[1, 0, 1], [1, 7, .7], [2, 0, .3]].map(([mult, cents, gain]) => {
+    const os = c.createOscillator(); os.type = o.src || 'sawtooth'; os.detune.value = cents;
+    os.frequency.setValueAtTime(f0 * mult * Math.pow(2, -(o.scoop || 0) / 12), t);
+    os.frequency.linearRampToValueAtTime(f0 * mult, t + .02);
+    const g = c.createGain(); g.gain.value = gain; os.connect(g);
+    return [os, g, mult];
+  });
+  const osc = c.createGain();                  // suma de voces (entra a los formantes)
+  oscs.forEach(([os, g]) => g.connect(osc));
+  const [vr, vd] = o.vib || [5.5, .003];
+  const lfo = c.createOscillator(); lfo.frequency.value = vr;
+  oscs.forEach(([os, , mult]) => { const lg = c.createGain(); lg.gain.value = f0 * mult * vd; lfo.connect(lg).connect(os.frequency); });
   const env = c.createGain(); env.gain.setValueAtTime(0, t);
   o.amp.forEach(([dt, v]) => env.gain.linearRampToValueAtTime(v, t + dt));
   const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4200;
@@ -291,7 +303,8 @@ function sing(c, t, out, o){
     osc.connect(bp).connect(g).connect(env);
   });
   const dry = c.createGain(); dry.gain.value = .06; osc.connect(dry).connect(env);
-  osc.start(t); lfo.start(t); osc.stop(t + dur + .02); lfo.stop(t + dur + .02);
+  oscs.forEach(([os]) => { os.start(t); os.stop(t + dur + .02); });
+  lfo.start(t); lfo.stop(t + dur + .02);
 }
 function burst(c, t, out, freq, len, vol){
   const n = c.createBufferSource(), b = c.createBuffer(1, Math.ceil(c.sampleRate * len), c.sampleRate), d = b.getChannelData(0);
@@ -301,7 +314,7 @@ function burst(c, t, out, freq, len, vol){
   n.buffer = b; n.connect(bp).connect(g).connect(out); n.start(t);
 }
 function mallet(c, t, out, f0, vol){
-  [[1, 1, .42], [4, .18, .06], [10, .05, .02]].forEach(([m, v, d]) => {
+  [[1, 1, .8], [4, .18, .08], [10, .05, .02]].forEach(([m, v, d]) => {
     const o = c.createOscillator(), g = c.createGain(); o.frequency.value = f0 * m;
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * vol, t + .004);
     g.gain.exponentialRampToValueAtTime(.0001, t + d);
@@ -313,19 +326,30 @@ const VOICES = {
   vaca:   f => ({f, dur:.34, scoop:1, vib:[5,.008], vow:[[0,250,600,2300],[.06,320,800,2400],[.34,300,750,2300]], amp:[[.04,.4],[.08,1],[.26,.9],[.34,0]]}),
   gato:   f => ({f, dur:.34, scoop:2, vow:[[0,300,2300,3000],[.1,750,1300,2600],[.25,380,850,2400],[.34,350,800,2400]], amp:[[.03,.8],[.1,1],[.25,.8],[.34,0]]}),
   perro:  f => ({f, dur:.22, burst:[1100,.03,.5], vow:[[0,350,800,2400],[.06,700,1150,2500],[.18,400,850,2400],[.22,400,850,2400]], amp:[[.015,1],[.15,.7],[.22,0]]}),
-  raton:  f => ({f, dur:.2, src:'triangle', scoop:-1, vib:[9,.012], vow:[[0,320,2400,3100],[.2,300,2500,3200]], fg:[1,.8,.3], amp:[[.015,1],[.12,.8],[.2,0]]}),
+  raton:  f => ({f, dur:.26, burst:[2200,.02,.3], vow:[[0,350,800,2400],[.06,320,2200,3000],[.26,300,2350,3100]], amp:[[.015,1],[.18,.8],[.26,0]]}),   // "cuí"
   pollo:  f => ({f, dur:.3, burst:[1800,.02,.35], burst2:[.13,1800,.02,.35], vow:[[0,450,850,2400],[.12,500,900,2400],[.3,550,1000,2500]], amp:[[.015,1],[.08,.25],[.12,0],[.13,0],[.145,1],[.24,.6],[.3,0]]}),
   cerdo:  f => ({f, dur:.3, scoop:1, vow:[[0,450,800,2300],[.12,450,850,2300],[.22,300,2100,2800],[.3,300,2200,2800]], fg:[1,.6,.4], amp:[[.03,1],[.24,.8],[.3,0]]}),
-  oveja:  f => ({f, dur:.36, vib:[7,.025], vow:[[0,420,1900,2600],[.36,450,1950,2600]], amp:[[.02,.6],[.05,1],[.28,.85],[.36,0]]}),
-  caballo:f => ({f, dur:.36, scoop:-2, vib:[10,.02], vow:[[0,300,2300,3000],[.36,350,2100,2900]], amp:[[.02,1],[.28,.8],[.36,0]]}),
+  oveja:  f => ({f, dur:.36, vib:[7,.012], vow:[[0,420,1900,2600],[.36,450,1950,2600]], amp:[[.02,.6],[.05,1],[.28,.85],[.36,0]]}),
+  caballo:f => ({f, dur:.36, scoop:-2, vib:[10,.01], vow:[[0,300,2300,3000],[.36,350,2100,2900]], amp:[[.02,1],[.28,.8],[.36,0]]}),
   pato:   f => ({f, dur:.22, burst:[1600,.025,.45], vow:[[0,650,1300,2500],[.22,600,1100,2400]], fg:[1,.7,.5], amp:[[.015,1],[.12,.8],[.22,0]]}),
   rana:   f => ({f, dur:.28, burst:[900,.03,.45], vow:[[0,450,850,2300],[.1,700,1150,2400],[.28,500,900,2300]], amp:pulsed(.28,.035,.35)}),
 };
 const voiceBufs = [];
 async function renderVoice(i){
   const a = ANIMALS[i], v = VOICES[a.k](a.f);
-  const off = new OfflineAudioContext(1, 22050, 44100);
-  const out = off.createGain(); out.connect(off.destination);
+  const sr = 44100, off = new OfflineAudioContext(1, Math.ceil(sr * 1.5), sr);
+  const out = off.createGain();
+  // seco + reverberación (sala) + eco suave: el sonido resuena en vez de cortarse en seco
+  out.connect(off.destination);
+  const ir = off.createBuffer(1, Math.ceil(sr * 1.2), sr), id = ir.getChannelData(0);
+  for (let j = 0; j < id.length; j++) id[j] = (Math.random() * 2 - 1) * Math.pow(1 - j / id.length, 3);
+  const rev = off.createConvolver(); rev.buffer = ir;
+  const revLp = off.createBiquadFilter(); revLp.type = 'lowpass'; revLp.frequency.value = 3500;
+  const wet = off.createGain(); wet.gain.value = .32;
+  out.connect(rev).connect(revLp).connect(wet).connect(off.destination);
+  const dl = off.createDelay(1), fb = off.createGain(), dlLp = off.createBiquadFilter(), dlOut = off.createGain();
+  dl.delayTime.value = .19; fb.gain.value = .28; dlLp.type = 'lowpass'; dlLp.frequency.value = 2500; dlOut.gain.value = .22;
+  out.connect(dl); dl.connect(dlLp).connect(fb).connect(dl); dlLp.connect(dlOut).connect(off.destination);
   const t = .005;
   sing(off, t, out, v);
   if (v.burst) burst(off, t, out, ...v.burst);
@@ -558,7 +582,7 @@ function createRoom(){
   peer.on('open', id => {
     myId = id;
     S = {code, max:4, phase:'lobby', players:[{id, name, ready:false, alive:true, host:true, connected:true}],
-         seq:[], turn:null, idx:0, unlocked:4, winner:null, busy:false, timerTotal:1, beat:0, rounds:5};
+         seq:[], turn:null, idx:0, unlocked:4, winner:null, busy:false, timerTotal:1, beat:0, mins:2};
     unbusy(); broadcast();
   });
   peer.on('connection', c => {
@@ -614,8 +638,8 @@ function pub(){
   const o = Object.assign({}, S);
   o.players = S.players.map(p => Object.assign({}, p));
   o.seqLen = S.seq.length; delete o.seq;       // la cadena no se envía: ¡hay que memorizarla!
-  const act_ = S.players.filter(p => p.alive);
-  o.round = Math.min(S.rounds, (act_.length ? Math.min(...act_.map(p => p.turns || 0)) : 0) + 1);
+  o.timeLeft = gameEnd ? Math.max(0, gameEnd - Date.now()) : 0;
+  o.timeTotal = S.mins * 60000;
   o.timerMs = hostDeadline ? Math.max(0, hostDeadline - Date.now()) : 0;
   return o;
 }
@@ -656,8 +680,8 @@ function handle(id, msg){
       if (id === myId && S.phase === 'lobby'){
         S.max = Math.min(MAX_P, Math.max(MIN_P, S.players.length, msg.v|0)); broadcast();
       } return;
-    case 'rounds':
-      if (id === myId && S.phase === 'lobby'){ S.rounds = Math.min(MAX_R, Math.max(MIN_R, msg.v|0)); broadcast(); }
+    case 'mins':
+      if (id === myId && S.phase === 'lobby'){ S.mins = Math.min(MAX_M, Math.max(MIN_M, msg.v|0)); broadcast(); }
       return;
     case 'beat':
       if (id === myId && S.phase === 'lobby'){ S.beat = Math.min(BEATS.length - 1, Math.max(0, msg.v|0)); broadcast(); }
@@ -685,14 +709,21 @@ function dropPlayer(id){
   } else broadcast();
 }
 function startGame(){
-  S.phase = 'game'; S.seq = []; S.idx = 0; S.unlocked = 4; S.winner = null;
+  S.phase = 'game'; S.seq = []; S.idx = 0; S.unlocked = 4; S.winner = null; S.ended = false;
   S.players.forEach(p => { p.alive = true; p.score = 0; p.hits = 0; p.fails = 0; p.turns = 0; p.best = 0; });
+  gameEnd = 0;
   sendFx({kind:'start', beat:S.beat});
   const first = S.players[Math.floor(Math.random() * S.players.length)].id;
   S.busy = true; S.turn = first; broadcast();
-  // espera la cuenta de entrada de las baquetas (4 tiempos) antes del primer turno
+  // espera la cuenta de entrada de las baquetas (4 tiempos) antes del primer turno; ahí arranca el reloj
   const countMs = 4 * 60000 / BEATS[S.beat].bpm + 900;
-  setTimeout(() => { if (S && S.phase === 'game') startTurn(first); }, countMs);
+  setTimeout(() => {
+    if (!S || S.phase !== 'game') return;
+    gameEnd = Date.now() + S.mins * 60000;
+    clearTimeout(gameTimer);
+    gameTimer = setTimeout(() => { if (S && S.phase === 'game' && !S.ended) finish(); }, S.mins * 60000);
+    startTurn(first);
+  }, countMs);
 }
 function nextAlive(fromId){
   const n = S.players.length, i = S.players.findIndex(p => p.id === fromId);
@@ -731,7 +762,7 @@ function processTap(id, a){
 }
 // Fallar no elimina: resta puntos y la cadena vuelve a empezar con el siguiente jugador.
 function fail(id, reason){
-  const p = find(id); if (!p || S.phase !== 'game') return;
+  const p = find(id); if (!p || S.phase !== 'game' || S.ended) return;
   clearTimer(); S.busy = true;
   p.fails++; p.score -= PTS_FAIL;
   sendFx({kind:'fail', id, name:p.name, reason, pts:-PTS_FAIL, chain:S.seq.length});
@@ -740,13 +771,15 @@ function fail(id, reason){
   setTimeout(() => { if (S && S.phase === 'game') nextTurn(id); }, 1800);
 }
 function nextTurn(fromId){
+  if (S.ended) return;
   const p = find(fromId); if (p) p.turns++;
-  const alive = S.players.filter(x => x.alive);
-  if (alive.length < 2 || alive.every(x => x.turns >= S.rounds)){ finish(); return; }
+  if (S.players.filter(x => x.alive).length < 2){ finish(); return; }
   startTurn(nextAlive(fromId));
 }
 function finish(){
-  clearTimer();
+  if (S.ended) return;
+  S.ended = true;
+  clearTimer(); clearTimeout(gameTimer); gameEnd = 0;
   const sorted = S.players.slice().sort((x, y) => y.score - x.score);
   let place = 0, prev = null;
   const results = sorted.map((x, i) => {
@@ -754,7 +787,7 @@ function finish(){
     return {id:x.id, name:x.name, place, score:x.score, hits:x.hits, fails:x.fails, best:x.best, left:!x.connected};
   });
   S.turn = null; S.busy = true;
-  sendFx({kind:'results', results, rounds:S.rounds});
+  sendFx({kind:'results', results, mins:S.mins});
   broadcast();
   setTimeout(() => { if (S && S.phase === 'game') toLobby(); }, 1400);
 }
@@ -772,6 +805,8 @@ function onState(s){
   V = s;
   localDeadline = performance.now() + (s.timerMs || 0);
   localTotal = s.timerTotal || 1;
+  localEnd = s.timeLeft ? performance.now() + s.timeLeft : 0;
+  localTotalGame = s.timeTotal || 1;
   if (s.phase === 'lobby') renderLobby();
   else renderGame(prev);
 }
@@ -793,11 +828,11 @@ function renderLobby(){
   $('#maxCtl').style.display = isHost ? 'flex' : 'none';
   $('#maxMinus').disabled = V.max <= Math.max(MIN_P, V.players.length);
   $('#maxPlus').disabled = V.max >= MAX_P;
-  $('#roundVal').textContent = V.rounds;
+  $('#roundVal').textContent = V.mins + ' min';
   $('#roundWho').textContent = isHost ? '' : '(elige el anfitrión)';
   $('#roundMinus').style.visibility = $('#roundPlus').style.visibility = isHost ? 'visible' : 'hidden';
-  $('#roundMinus').disabled = V.rounds <= MIN_R;
-  $('#roundPlus').disabled = V.rounds >= MAX_R;
+  $('#roundMinus').disabled = V.mins <= MIN_M;
+  $('#roundPlus').disabled = V.mins >= MAX_M;
   const vb = V.beat || 0;
   $('#beatWho').textContent = isHost ? '(tú eliges)' : '(elige el anfitrión)';
   $('#beatCtl .beats').innerHTML = BEATS.map((b, i) =>
@@ -912,8 +947,6 @@ function renderGame(prev){
   $('#grid').classList.toggle('waiting', !myTurn);
   $('#turnBox').classList.toggle('mine', myTurn);
   $('#infoLen').textContent = `Cadena: ${V.seqLen}`;
-  $('#infoSpeed').textContent = `Ronda ${V.round || 1}/${V.rounds || 5}`;
-  music.speed = 1 + Math.min(.3, V.seqLen * .015);   // la base acelera con la cadena
   let txt = '', sub = '';
   if (V.phase === 'game'){
     if (V.turn === myId){
@@ -937,7 +970,7 @@ function showResults(fx){
   $('#winIcon').textContent = iWon ? '🏆' : mine && mine.place <= 3 ? MEDALS[mine.place - 1] : '🎮';
   $('#winTxt').textContent = tie ? (iWon ? '¡Empate en el primer lugar!' : `¡Empate entre ${firsts.map(r => r.name).join(' y ')}!`)
     : won ? '¡Ganaste!' : firsts[0] ? `¡Ganó ${firsts[0].name}!` : 'Fin de la partida';
-  $('#winSub').textContent = `${fx.rounds} rondas` + (mine && !iWon ? ` · Quedaste en ${mine.place}.º lugar` : '');
+  $('#winSub').textContent = `Partida de ${fx.mins} min` + (mine && !iWon ? ` · Quedaste en ${mine.place}.º lugar` : '');
   $('#results tbody').innerHTML = rs.map(r => `<tr class="${r.id === myId ? 'me' : ''}">
     <td>${MEDALS[r.place - 1] || r.place + '.º'}</td>
     <td>${esc(r.name)}${r.id === myId ? ' (tú)' : ''}${r.left ? ' 👋' : ''}<small>cadena más larga: ${r.best}</small></td>
@@ -954,6 +987,17 @@ function showResults(fx){
     f.style.width = (r * 100) + '%';
     f.style.background = r > .5 ? '#4ade80' : r > .25 ? '#ffd166' : '#e63946';
   } else f.style.width = '0%';
+  // reloj de la partida + la música acelera con el tiempo (hasta 1.5x al final)
+  const clock = $('#infoSpeed');
+  if (V && V.phase === 'game'){
+    if (localEnd){
+      const left = Math.max(0, localEnd - performance.now());
+      const s = Math.ceil(left / 1000);
+      clock.textContent = `⏱ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+      clock.classList.toggle('hurry', s <= 10);
+      music.speed = 1 + .5 * Math.min(1, 1 - left / localTotalGame);
+    } else { clock.textContent = `⏱ ${V.mins}:00`; clock.classList.remove('hurry'); }
+  }
   requestAnimationFrame(tick);
 })();
 let wake = null;
@@ -968,8 +1012,8 @@ $('#btnReady').onclick = () => { const me = V && V.players.find(p => p.id === my
 $('#btnStart').onclick = () => act({t:'start'});
 $('#beatPrev').onclick = () => { if (music.on) musicStop(); else musicStart(V ? V.beat || 0 : 0, 0, 4); updateMusicBtns(); };
 $('#muteBtn').onclick = () => setMuted(!musicMuted);
-$('#roundMinus').onclick = () => act({t:'rounds', v: V.rounds - 1});
-$('#roundPlus').onclick = () => act({t:'rounds', v: V.rounds + 1});
+$('#roundMinus').onclick = () => act({t:'mins', v: V.mins - 1});
+$('#roundPlus').onclick = () => act({t:'mins', v: V.mins + 1});
 updateMusicBtns();
 $('#maxMinus').onclick = () => act({t:'max', v: V.max - 1});
 $('#maxPlus').onclick = () => act({t:'max', v: V.max + 1});
