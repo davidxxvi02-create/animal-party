@@ -1320,10 +1320,11 @@ function handle(id, msg){
     case 'join': {
       const c = conns.get(id);
       if (S.phase !== 'lobby' && S.ended){ c && c.send({t:'reject', r:'La partida está terminando, intenta en unos segundos'}); setTimeout(() => c && c.close(), 300); return; }
-      if (S.players.length >= S.max && bots.size){              // en sala llena, un jugador de relleno cede su lugar
-        const out = [...bots.keys()].pop(); botLeave(out);
+      if (livePlayers() >= S.max && bots.size){                 // en sala llena, un jugador de relleno cede su lugar
+        const out = [...bots.keys()].filter(b => b !== myId && find(b) && find(b).connected).pop();
+        if (out){ if (S.phase === 'lobby') botLeave(out); else { dropPlayer(out); bots.delete(out); } }
       }
-      if (S.players.length >= S.max){ c && c.send({t:'reject', r:'La sala está llena'}); setTimeout(() => c && c.close(), 300); return; }
+      if (livePlayers() >= S.max){ c && c.send({t:'reject', r:'La sala está llena'}); setTimeout(() => c && c.close(), 300); return; }
       if (p) return;
       const np = {id, name:String(msg.name || 'Jugador').slice(0,14), ready:false, alive:true, host:false, connected:true, cos:cleanCos(msg.cos)};
       if (S.phase === 'game') Object.assign(np, {score:0, hits:0, fails:0, turns:0, best:0});   // entra a mitad de partida
@@ -1414,6 +1415,7 @@ function startGame(){
   S.phase = 'game'; S.seq = []; S.idx = 0; S.unlocked = 4; S.winner = null; S.ended = false; S.rhythm = []; S.cur = []; S.holds = []; S.curHolds = []; S.lastTap = null; S.addHold = null;
   S.players.forEach(p => { p.alive = true; p.score = 0; p.hits = 0; p.fails = 0; p.turns = 0; p.best = 0; });
   gameEnd = 0;
+  nextBotAt = Date.now() + rnd(20000, 45000);       // en salas públicas puede llegar gente a mitad de partida
   bots.forEach((b, id) => {                       // muy de vez en cuando alguien se desconecta a mitad de partida
     if (id !== myId && Math.random() < .2) setTimeout(() => botQuitGame(id), rnd(12000, S.mins * 60000 - 6000));
   });
@@ -1706,13 +1708,25 @@ function reassignLeader(){
   S.leader = h ? h.id : myId;
 }
 // se va en plena partida: sobre todo quien va perdiendo
-function botQuitGame(id){
+const livePlayers = () => S.players.filter(x => x.connected).length;
+// un jugador de relleno entra a una partida en curso (igual que una persona: 0 puntos, entra a la rotación de turnos)
+function botJoinMid(){
+  const used = new Set(S.players.map(p => p.name.toLowerCase()));
+  const name = fillName(used), id = fakeId(), b = makeProfile();
+  lobbyHumor(b); bots.set(id, b);
+  S.players.push({id, name, ready:false, alive:true, host:false, connected:true, cos:randomCos(), score:0, hits:0, fails:0, turns:0, best:0});
+  sendFx({kind:'joined', name});
+  broadcast();
+  // a algunos no les gusta lo que ven y se van rápido; otros quizá se van más tarde
+  if (Math.random() < .15) setTimeout(() => botQuitGame(id, true), rnd(8000, 20000));
+}
+function botQuitGame(id, anyway){
   if (!S || S.phase !== 'game' || S.ended || !bots.has(id)) return;
   const alive = S.players.filter(x => x.alive);
   if (alive.length <= 2) return;                            // no deja la partida sin rivales
   alive.sort((x, y) => (x.score || 0) - (y.score || 0));
   const losing = alive.findIndex(x => x.id === id) < alive.length / 2;
-  if (!losing && Math.random() < .6) return;
+  if (!anyway && !losing && Math.random() < .6) return;
   dropPlayer(id); bots.delete(id);
 }
 function scheduleNextBot(){
@@ -1746,6 +1760,14 @@ function botLoop(){
         if (!lb.startAt) lb.startAt = now + rnd(2500, 8000);
         else if (now >= lb.startAt){ lb.startAt = 0; startGame(); }
       } else if (lb) lb.startAt = 0;
+    } else if (S.phase === 'game' && !S.ended && gameEnd){
+      // sala pública con cupo: de vez en cuando alguien entra a la partida ya empezada (no en el último medio minuto)
+      if (S.pub && gameEnd - now > 30000 && livePlayers() < S.max && now >= nextBotAt){
+        if (Math.random() < .6) botJoinMid();
+        nextBotAt = now + rnd(15000, 50000);
+      }
+      // y de vez en cuando alguien se va (botQuitGame lo hace más probable si va perdiendo)
+      bots.forEach((b, id) => { if (id !== myId && Math.random() < .0006) botQuitGame(id); });
     }
     setTimeout(tick, 700);
   };
@@ -2772,11 +2794,11 @@ function roomListTick(){
   const want = isHost && S && S.pub && !leaving && !S.ended;
   if (!want){ if (listedCode) roomUnlist(); return; }
   const now = Date.now();
-  const sig = [S.players.length, S.max, S.phase, S.mode, S.diff, S.mins].join('|');
+  const sig = [livePlayers(), S.max, S.phase, S.mode, S.diff, S.mins].join('|');
   if (now - listT < (sig !== listSig ? 2500 : 15000)) return;
   listT = now; listSig = sig; listedCode = S.code;
   const lead = S.players.find(p => p.id === S.leader) || S.players[0] || {};
-  roomsApi.put(S.code, {host:String(lead.name || 'Sala').slice(0, 20), n:S.players.length, max:S.max, mode:S.mode, diff:S.diff | 0, phase:S.phase, mins:S.mins | 0})
+  roomsApi.put(S.code, {host:String(lead.name || 'Sala').slice(0, 20), n:livePlayers(), max:S.max, mode:S.mode, diff:S.diff | 0, phase:S.phase, mins:S.mins | 0})
     .catch(e => console.warn('[salas]', e && (e.code || e)));
 }
 function roomUnlist(){
