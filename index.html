@@ -163,6 +163,71 @@ label{display:block;font-size:13px;opacity:.7;margin:0 0 6px 4px}
 #results tr.me td:last-child{border-radius:0 10px 10px 0}
 #busy .spin{width:44px;height:44px;border:5px solid rgba(255,255,255,.2);border-top-color:#ffd166;border-radius:50%;animation:sp 1s linear infinite;margin:0 auto 14px}
 @keyframes sp{to{transform:rotate(360deg)}}
+/* ---------- diseño adaptable (PC, móvil vertical y horizontal) ---------- */
+.screen{width:100%}
+/* centrado "seguro": si el contenido no cabe, se desplaza desde arriba en vez de cortarse */
+#menu,#lobby{justify-content:flex-start;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#menu>.card,#lobby>.card{margin:auto 0;flex:none}
+#lobby>.card{max-width:440px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"code" "set" "people" "actions";column-gap:24px}
+#plist{max-height:none}
+#lobby>.card.guest{grid-template-areas:"code" "people" "actions" "set"}
+.lobCode{grid-area:code}.lobSet{grid-area:set;min-width:0}.lobPeople{grid-area:people;min-width:0}.lobActions{grid-area:actions;min-width:0}
+#plist li>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:8px}
+#plist .st{flex:none}
+.pick .beats button,#beatCtl .beats button{min-width:0;overflow-wrap:anywhere}
+@media (min-width:860px),(min-width:640px) and (max-height:520px){
+  #lobby>.card{max-width:920px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"code set" "people set" "people actions";grid-template-rows:auto auto 1fr;align-items:start}
+  #lobby>.card.guest{grid-template-areas:"code set" "people set" "people actions"}
+  .lobActions{padding-left:24px;border-left:1px solid rgba(255,255,255,.1);align-self:stretch}
+  .lobSet{padding-left:24px;border-left:1px solid rgba(255,255,255,.1)}
+  #plist{max-height:none}
+}
+/* juego: los jugadores se acomodan en filas en vez de salirse por el lado */
+#strip{flex-wrap:wrap;justify-content:center;overflow:visible;flex:none}
+.chip{max-width:46vw;overflow:hidden;text-overflow:ellipsis}
+#top,#turnBox,#timer,#strip,#grid{flex-shrink:0}
+#grid{flex-shrink:1}
+#turnSub{overflow-wrap:anywhere}
+@media (max-width:480px){#strip{gap:4px}.chip{padding:4px 8px;font-size:12px}}
+/* niveles de compactación: los activa el detector cuando algo no cabe */
+.fit1 .card{padding:16px}
+.fit1 h1{font-size:32px}.fit1 h1 span{font-size:34px;margin-bottom:2px}
+.fit1 .sub{margin:4px 0 12px;font-size:14px}
+.fit1 .inp{padding:11px 14px;font-size:17px}
+.fit1 .btn{padding:12px;font-size:17px}
+.fit1 .mt{margin-top:9px}
+.fit1 .sep{margin:12px 0}
+.fit1 .how{margin-top:12px;font-size:12.5px;line-height:1.4}
+.fit1 .codebox{margin-bottom:10px}
+.fit1 #codeBig{font-size:38px;margin:0 0 6px}
+.fit1 #maxCtl,.fit1 #roundCtl{padding:5px 10px;margin-bottom:9px}
+.fit1 #maxCtl button,.fit1 #roundCtl button{width:34px;height:34px;font-size:19px}
+.fit1 .pick,.fit1 #beatCtl{padding:8px;margin-bottom:9px}
+.fit1 .pick .bhead,.fit1 #beatCtl .bhead{margin-bottom:6px}
+.fit1 .pick .beats button,.fit1 #beatCtl .beats button{padding:6px 4px;font-size:13px}
+.fit1 #plist{gap:4px;margin-bottom:10px}
+.fit1 #plist li{padding:8px 12px;font-size:15px}
+.fit1 #game{gap:6px}
+.fit1 #turnBox{padding:6px 10px}
+.fit1 #turnTxt{font-size:18px}
+.fit1 #turnSub{font-size:12.5px}
+.fit1 .chip{padding:4px 9px;font-size:12px}
+.fit2 h1 span,.fit2 .sub,.fit2 .pick .desc,.fit2 .pick .beats button small,.fit2 #beatCtl .beats button small{display:none}
+.fit2 h1{font-size:28px}
+.fit2 .how{font-size:12px;max-height:5.6em;overflow-y:auto}
+.fit2 #codeBig{font-size:32px;letter-spacing:6px}
+.fit2 #btnShare{padding:7px!important;font-size:13px!important}
+.fit2 #plist li{padding:6px 10px;font-size:14px}
+.fit2 #top{font-size:12px}
+.fit2 #turnTxt{font-size:16px}
+.fit2 #turnSub{min-height:0}
+.fit2 #timer{height:6px}
+.fit2 .chip{padding:3px 8px;font-size:11px;border-width:1px}
+/* modo diagnóstico (?diseno): marca en rojo lo que se sale de la pantalla */
+.layoutBad{outline:2px solid #ff3b3b!important;outline-offset:-2px}
+#layoutDbg{position:fixed;left:6px;bottom:6px;z-index:99;background:rgba(0,0,0,.85);color:#fff;font:11px/1.35 monospace;padding:6px 8px;border-radius:8px;max-width:calc(100vw - 12px);pointer-events:none;white-space:pre-wrap}
+@media (max-height:720px){.ov .card{padding:16px}.ov .big{font-size:42px}.ov h2{font-size:22px;margin:2px 0}.ov p{margin-bottom:10px}#results td{padding:6px}#results td:first-child{font-size:16px}}
+.fitX .card *,.fitX #game *{max-width:100%;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -189,11 +254,12 @@ label{display:block;font-size:13px;opacity:.7;margin:0 0 6px 4px}
 <!-- SALA -->
 <section id="lobby" class="screen">
   <div class="card">
-    <div class="codebox">
+    <div class="codebox lobCode">
       <small>Código de la sala</small>
       <div id="codeBig">-----</div>
       <button id="btnShare" class="btn ghost" style="padding:10px;font-size:15px">📤 Compartir enlace</button>
     </div>
+    <div class="lobSet">
     <div id="maxCtl">
       <span>Máximo de jugadores</span>
       <div class="step"><button id="maxMinus">−</button><span id="maxVal">4</span><button id="maxPlus">+</button></div>
@@ -222,12 +288,17 @@ label{display:block;font-size:13px;opacity:.7;margin:0 0 6px 4px}
       <div class="bhead"><span>Base musical <small id="beatWho"></small></span><button id="beatPrev">▶ Escuchar</button></div>
       <div class="beats"></div>
     </div>
+    </div>
+    <div class="lobPeople">
     <div class="lobhead"><b>Jugadores</b><span id="count">1/4</span></div>
     <ul id="plist"></ul>
+    </div>
+    <div class="lobActions">
     <button id="btnReady" class="btn green">¡Listo!</button>
     <button id="btnStart" class="btn mt">Iniciar partida</button>
     <div id="startHint"></div>
     <button id="btnLeave" class="btn ghost mt">Salir</button>
+    </div>
   </div>
 </section>
 
@@ -305,7 +376,7 @@ let localEnd = 0, localTotalGame = 1;       // todos: cuenta regresiva de la par
 let localDeadline = 0, localTotal = 1;
 
 // ---------- utilidades UI ----------
-function show(id){ document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id)); }
+function show(id){ document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id)); if (typeof scheduleFit === 'function') scheduleFit(); }
 function busy(txt){ $('#busyTxt').textContent = txt; $('#busy').classList.add('show'); }
 function unbusy(){ $('#busy').classList.remove('show'); }
 function toast(txt, kind='', ms=1700){
@@ -1152,6 +1223,7 @@ function onState(s){
 }
 function renderLobby(){
   show('lobby');
+  $('#lobby>.card').classList.toggle('guest', !isHost);
   $('#codeBig').textContent = V.code;
   const list = $('#plist'); list.innerHTML = '';
   V.players.forEach(p => {
@@ -1248,6 +1320,63 @@ function layoutGrid(){
   g.style.setProperty('--fs', Math.max(24, Math.min(s * .5, 120)) + 'px');
 }
 addEventListener('resize', layoutGrid);
+
+// ---------- detector de deformación ----------
+// Revisa la pantalla activa cada vez que cambia el tamaño de la ventana o el contenido.
+// Si algo no cabe, aplica niveles de compactación (fit1 → fit2); si aun así no cabe, la pantalla
+// se puede desplazar (nunca se corta). También detecta elementos que se salen por los lados.
+// Con ?diseno en la dirección se marcan en rojo los elementos problemáticos y se muestra un informe.
+const LAYOUT_DEBUG = /[?&]diseno\b/.test(location.search);
+let fitRaf = 0;
+function fitsScreen(scr){
+  if (scr.id === 'game'){
+    const g = $('#grid');                     // el tablero debe quedarse con buena parte de la altura
+    return g.clientHeight >= Math.min(scr.clientHeight * .58, 300);
+  }
+  return scr.scrollHeight <= scr.clientHeight + 1;
+}
+function offendersX(root){
+  const W = document.documentElement.clientWidth, bad = [];
+  root.querySelectorAll('*').forEach(el => {
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    if (r.right > W + 1 || r.left < -1) bad.push(el);
+  });
+  return bad.filter(el => !bad.includes(el.parentElement));   // solo el elemento "raíz" del problema
+}
+function fitCheck(){
+  fitRaf = 0;
+  const scr = document.querySelector('.screen.active'); if (!scr) return;
+  const html = document.documentElement;
+  html.classList.remove('fit1', 'fit2', 'fitX');
+  if (scr.id === 'game') layoutGrid();
+  let level = 0;
+  if (!fitsScreen(scr)){ html.classList.add('fit1'); level = 1; if (scr.id === 'game') layoutGrid();
+    if (!fitsScreen(scr)){ html.classList.add('fit2'); level = 2; if (scr.id === 'game') layoutGrid(); } }
+  const roots = [scr]; const ov = document.querySelector('#overOv.show .card'); if (ov) roots.push(ov);
+  let bad = roots.flatMap(offendersX);
+  if (bad.length){ html.classList.add('fitX'); bad = roots.flatMap(offendersX); }
+  if (bad.length) console.warn('[diseño] elementos fuera de pantalla:', bad);
+  if (LAYOUT_DEBUG){
+    document.querySelectorAll('.layoutBad').forEach(e => e.classList.remove('layoutBad'));
+    bad.forEach(e => e.classList.add('layoutBad'));
+    let d = $('#layoutDbg'); if (!d){ d = document.createElement('div'); d.id = 'layoutDbg'; document.body.appendChild(d); }
+    const desc = e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.classList[0] ? '.' + e.classList[0] : '');
+    d.textContent = `${innerWidth}×${innerHeight} · ${scr.id} · compactación ${level}` +
+      (scr.scrollHeight > scr.clientHeight + 1 ? ` · desplazable (+${scr.scrollHeight - scr.clientHeight}px)` : '') +
+      (bad.length ? `\nSe sale: ${bad.slice(0, 4).map(desc).join(', ')}` : '\nNada se sale de la pantalla ✔');
+  }
+}
+function scheduleFit(){ if (!fitRaf) fitRaf = requestAnimationFrame(fitCheck); }
+addEventListener('resize', scheduleFit);
+addEventListener('orientationchange', () => setTimeout(scheduleFit, 250));
+if (window.visualViewport) visualViewport.addEventListener('resize', scheduleFit);
+if (window.ResizeObserver){
+  const ro = new ResizeObserver(scheduleFit);
+  document.querySelectorAll('.screen > .card, #turnBox, #strip, #overOv .card').forEach(el => ro.observe(el));
+}
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(scheduleFit);
+scheduleFit();
 
 function flash(i, cls, ms=260){
   const t = tiles[i]; if (!t) return;
