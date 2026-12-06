@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#1b1640">
-<title>Cadena Animal</title>
+<title>Animal Party</title>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -233,6 +233,14 @@ body.gq0 .tile{box-shadow:0 5px 0 rgba(0,0,0,.3),0 0 0 var(--heatW,0px) var(--he
 body.gq0 #turnBox,body.gq0 .chip{box-shadow:none}
 body.gq0 #fogTop,body.gq1 #fogTop{display:none!important}
 body.gq0 .tile,body.gq0 .chip,body.gq0 #turnBox{transition:none!important}
+/* filtros (saturate/brightness) obligan a repintar cuadros enormes: en Bajo/Medio se usa opacidad, que es gratis */
+body.gq0 #grid.waiting .tile,body.gq1 #grid.waiting .tile{filter:none;opacity:.62}
+body.gq0 .tile.flash,body.gq0 .tile.held{filter:none!important;opacity:1;box-shadow:0 0 0 4px #fff}
+body.gq1 .tile.flash,body.gq1 .tile.held{filter:none!important;opacity:1;box-shadow:0 0 0 5px #fff,0 0 18px var(--c)}
+body.gq0 .tile.new{animation:none}
+body.gq0 #endOv.shake,body.gq0 #turnBox.zap{animation:none}
+body.gq0 .toast{box-shadow:none}
+.tile{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 body.gq1 .tile{box-shadow:0 6px 0 rgba(0,0,0,.3),0 0 0 var(--heatW,0px) var(--heatC,transparent),0 0 calc(var(--heatG,0px) * .5) var(--heatC,transparent)}
 .topR{display:flex;gap:6px;align-items:center}
 .topBtn{border:none;border-radius:999px;padding:4px 9px;background:rgba(255,255,255,.12);color:#fff;font-size:13px;cursor:pointer}
@@ -241,6 +249,15 @@ body.gq1 .tile{box-shadow:0 6px 0 rgba(0,0,0,.3),0 0 0 var(--heatW,0px) var(--he
 body.ingame #fixBtns{display:none}
 .ov .card.wide{max-width:560px;text-align:left;max-height:calc(100dvh - 40px);overflow:auto}
 .ov .card.wide h2{text-align:center}
+/* opciones: siempre caben en la pantalla; "Listo" queda fijo abajo aunque haya que desplazar */
+#optOv .card{padding:16px 16px 0;max-height:calc(100dvh - 24px)}
+#optOv .card #optClose{position:sticky;bottom:0;margin:10px -16px 0;width:calc(100% + 32px);border-radius:0 0 22px 22px;z-index:2}
+#optOv .optSec{padding:10px 12px;margin-bottom:8px}
+#optOv h2{margin:0 0 8px}
+@media (max-height:700px){#optOv .gfxPick small{display:none}#optOv .keyList button{padding:4px 0}#optOv .optRow{padding:4px 0}}
+body.gq0 .ov,body.gq1 .ov{background:rgba(10,7,25,.94)}
+@media (hover:none) and (pointer:coarse){#optOv .keySec{display:none}body.ingame .tile .hk{display:none}}   /* en celular no hay teclado */
+body.gq0 .ov .card,body.gq1 .ov .card{background:#221a4a}
 .optSec{background:rgba(0,0,0,.2);border-radius:16px;padding:12px 14px;margin:12px 0}
 .optHead{font-weight:800;margin-bottom:8px;display:flex;gap:6px;align-items:center}
 .optHead .acLink{margin-left:auto}
@@ -405,7 +422,7 @@ body.ingame #fixBtns{display:none}
 <div id="fixBtns"><button id="shopBtn" class="fixBtn" title="Tienda">🛒</button><button id="optBtn" class="fixBtn" title="Opciones (Esc)">⚙️</button></div>
 <section id="menu" class="screen active">
   <div class="card">
-    <h1><span>🐮🐱🐶🐭</span>Cadena Animal</h1>
+    <h1><span>🐮🐱🐶🐭</span>Animal Party</h1>
     <p class="sub">Memoriza la cadena, repítela y agrega un animal más</p>
     <div id="acctBar"></div>
     <label for="name">Tu nombre</label>
@@ -532,7 +549,7 @@ body.ingame #fixBtns{display:none}
 
 <div id="optOv" class="ov"><div class="card wide">
   <h2>⚙️ Opciones</h2>
-  <div class="optSec">
+  <div class="optSec keySec">
     <div class="optHead">⌨️ Teclas de los animales <button id="keysReset" class="acLink">Restablecer</button></div>
     <div id="keyList" class="keyList"></div>
     <label class="optRow"><span>Mostrar las teclas en los animales</span><input type="checkbox" id="oShowKeys"></label>
@@ -629,6 +646,10 @@ const MIN_P = 2, MAX_P = 8;
 const MIN_M = 1, MAX_M = 5;                          // minutos por partida
 const SYNC_TOL = .28, SYNC_MIN_TOL = 120;            // modo sincronización: margen ±28 % (mínimo ±120 ms)
 const PTS_HIT = 1, PTS_BONUS = 3, PTS_FAIL = 5;      // +1 por acierto, +3 al agregar, −5 al fallar
+// cada partida reparte los animales en orden distinto: la casilla i muestra el animal V.pool[i]
+// (toda la lógica sigue trabajando con casillas 0..9; solo cambia qué animal, color y sonido hay en cada una)
+const slotA = i => { const p = V && V.phase === 'game' && V.pool; return p && p[i] != null ? p[i] : i; };
+const animalAt = i => ANIMALS[slotA(i)] || ANIMALS[i];
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // ---------- emojis como imágenes (dibujados en una PC con Windows): se ven igual en todos los aparatos ----------
@@ -749,6 +770,9 @@ let COS = {owned:new Set(), equip:{}, logged:false};
 const myCos = () => COS.logged ? cleanCos(COS.equip) : {};
 
 // ---------- utilidades UI ----------
+// rendimiento: solo tocar el DOM cuando el contenido de verdad cambió (cada estado llega muchas veces por segundo)
+function setTxt(el, s){ if (el && el._t !== s){ el._t = s; el.textContent = s; } }
+function setHTML(el, s){ if (el && el._h !== s){ el._h = s; el.innerHTML = s; } }
 function show(id){ document.body.classList.toggle('ingame', id === 'game'); if (id !== 'game') document.body.classList.remove('spectating'); document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id)); if (typeof scheduleFit === 'function') scheduleFit(); }
 function busy(txt){ $('#busyTxt').textContent = txt; $('#busy').classList.add('show'); }
 function unbusy(){ $('#busy').classList.remove('show'); }
@@ -862,8 +886,8 @@ function playAnimal(i){
   try{
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
     if (actx.state === 'suspended') actx.resume();
-    const b = voiceBufs[i];
-    if (!b){ beep(ANIMALS[i].f); return; }
+    const b = voiceBufs[slotA(i)];
+    if (!b){ beep(animalAt(i).f); return; }
     const s = actx.createBufferSource(), g = actx.createGain(); g.gain.value = .9;
     s.buffer = b; s.connect(g).connect(actx.destination); s.start();
   }catch(e){}
@@ -977,7 +1001,7 @@ function pressureStep(c, out, step, s, t){
 // zumbido grave que va subiendo de tono y abriéndose (desde el 45 %)
 function updateDrone(){
   if (!actx || !music.on || !music.out) return;
-  const p = music.press, want = p > .45;
+  const p = music.press, want = p > .45 && OPT.gfx > 0;     // en Bajo no: 4 osciladores más son mucho para celulares débiles
   if (want && !music.drone){
     const c = actx, f = c.createBiquadFilter(), g = c.createGain();
     f.type = 'lowpass'; f.Q.value = 6; f.frequency.value = 150; g.gain.value = 0;
@@ -1560,6 +1584,8 @@ function midJoinSetup(np){
 const roundPending = () => (S.roundLeft || []).filter(id => { const p = find(id); return p && p.alive && p.connected; });
 function startGame(){
   S.phase = 'game'; S.seq = []; S.idx = 0; S.unlocked = 4; S.winner = null; S.ended = false; S.rhythm = []; S.cur = []; S.holds = []; S.curHolds = []; S.lastTap = null; S.addHold = null;
+  S.pool = [...ANIMALS.keys()];                              // animales en orden al azar en cada partida
+  for (let i = S.pool.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [S.pool[i], S.pool[j]] = [S.pool[j], S.pool[i]]; }
   S.type = typeOf(S); S.overtime = false; S.roundLeft = []; S.elimOrder = []; S.perm = null; S.tappedTurn = -1;
   S.heatMin = S.type === 'sudden' ? .85 : 0;
   S.players.forEach(p => { p.alive = true; p.score = 0; p.hits = 0; p.fails = 0; p.turns = 0; p.best = 0; p.afk = 0; p.spect = false; p.out = false; delete p.team; });
@@ -1774,7 +1800,7 @@ function toLobby(){
   S.players = S.players.filter(p => p.connected);
   S.players.forEach(p => { p.ready = false; p.alive = true; p.spect = false; p.out = false; p.afk = 0; });
   S.phase = 'lobby'; S.seq = []; S.idx = 0; S.turn = null; S.winner = null; S.unlocked = 4; S.busy = false;
-  S.overtime = false; S.heatMin = 0; S.perm = null; S.roundLeft = [];
+  S.overtime = false; S.heatMin = 0; S.perm = null; S.roundLeft = []; S.pool = null;
   if (S.max < S.players.length) S.max = S.players.length;
   broadcast();
   // al terminar, la mayoría se va (más aún quien quedó de último); unos pocos se quedan a "una más"
@@ -2157,11 +2183,15 @@ function renderLobby(){
 
 let builtCount = 0;
 const tiles = [];
+let builtPool = '';
 function buildGrid(n){
   const g = $('#grid');
+  const pk = String(V && V.phase === 'game' && V.pool || '');
+  if (pk !== builtPool){ builtPool = pk; tiles.forEach(t => t && t.remove()); tiles.length = 0; builtCount = 0; }
+  layoutGrid.force = true;   // partida nueva: otro orden
   const animate = builtCount > 0;
   for (let i = builtCount; i < n; i++){
-    const a = ANIMALS[i];
+    const a = animalAt(i);
     const b = document.createElement('button');
     b.className = 'tile' + (animate ? ' new' : '');
     b.style.setProperty('--c', a.c);
@@ -2178,21 +2208,28 @@ function layoutGrid(){
   const g = $('#grid'); const n = builtCount || 4;
   // Siempre 2 filas: los animales nunca cambian de lugar y cada par nuevo aparece en una columna a la derecha.
   const c = Math.ceil(n / 2);
-  g.style.gridTemplateColumns = `repeat(${c},1fr)`;
-  g.style.gridTemplateRows = 'repeat(2,1fr)';
+  const gtc = `repeat(${c},1fr)`;
+  if (g._gtc !== gtc){ g._gtc = gtc; g.style.gridTemplateColumns = gtc; g.style.gridTemplateRows = 'repeat(2,1fr)'; }
   // modo revuelto: el anfitrión manda en qué casilla va cada animal (cambia en cada turno)
   const perm = V && V.phase === 'game' && Array.isArray(V.perm) && V.perm.length === n ? V.perm : null;
   tiles.forEach((t, i) => {
     const j = perm ? perm.indexOf(i) : i;
     const col = j < 4 ? (j % 2) + 1 : Math.floor(j / 2) + 1, row = j < 4 ? Math.floor(j / 2) + 1 : (j % 2) + 1;
-    if (t.dataset.pos && t.dataset.pos !== col + ',' + row){ t.classList.remove('shuf'); void t.offsetWidth; t.classList.add('shuf'); }
-    t.dataset.pos = col + ',' + row;
+    const pos = col + ',' + row;
+    if (t.dataset.pos === pos) return;                        // sin cambios: no tocar estilos (evita recalcular el diseño)
+    if (t.dataset.pos){ t.classList.remove('shuf'); void t.offsetWidth; t.classList.add('shuf'); }
+    t.dataset.pos = pos;
     t.style.gridColumn = col; t.style.gridRow = row;
   });
+  // el tamaño solo se mide cuando cambia la cantidad de animales o la ventana (medir obliga a calcular el diseño)
+  const key = n + '|' + innerWidth + 'x' + innerHeight + '|' + document.documentElement.className;
+  if (g._fsKey === key && !layoutGrid.force) return;
+  layoutGrid.force = false;
   const W = g.clientWidth, H = g.clientHeight, gap = 10;
   if (!W || !H) return;
+  g._fsKey = key;
   const s = Math.min((W - gap*(c-1)) / c, (H - gap) / 2);
-  g.style.setProperty('--fs', Math.max(24, Math.min(s * .5, 120)) + 'px');
+  g.style.setProperty('--fs', Math.max(24, Math.min(s * .5, 120)).toFixed(1) + 'px');
 }
 addEventListener('resize', layoutGrid);
 
@@ -2219,17 +2256,31 @@ function offendersX(root){
   });
   return bad.filter(el => !bad.includes(el.parentElement));   // solo el elemento "raíz" del problema
 }
+// rendimiento: un cambio de texto dentro de la partida (turno, puntajes) solo puede SUBIR la compactación;
+// el recálculo completo (quitar clases + revisar qué se sale) solo se hace al cambiar el tamaño o la pantalla
+let fitFull = true, fitScr = null;
 function fitCheck(){
   fitRaf = 0;
   const scr = document.querySelector('.screen.active'); if (!scr) return;
   const html = document.documentElement;
+  if (scr !== fitScr){ fitScr = scr; fitFull = true; }
+  if (!fitFull && scr.id === 'game'){
+    layoutGrid.force = true; layoutGrid();                   // algo cambió de tamaño de verdad (p. ej. otra fila de jugadores)
+    if (!fitsScreen(scr)){
+      if (!html.classList.contains('fit1')) html.classList.add('fit1');
+      else if (!html.classList.contains('fit2')) html.classList.add('fit2');
+      layoutGrid();
+    }
+    return;
+  }
+  fitFull = false;
   html.classList.remove('fit1', 'fit2', 'fitX');
   if (scr.id === 'game') layoutGrid();
   let level = 0;
   if (!fitsScreen(scr)){ html.classList.add('fit1'); level = 1; if (scr.id === 'game') layoutGrid();
     if (!fitsScreen(scr)){ html.classList.add('fit2'); level = 2; if (scr.id === 'game') layoutGrid(); } }
   const roots = [scr]; const ov = document.querySelector('#overOv.show .card'); if (ov) roots.push(ov);
-  let bad = roots.flatMap(offendersX);
+  let bad = scr.id === 'game' && !LAYOUT_DEBUG ? [] : roots.flatMap(offendersX);   // revisar todo el DOM es caro: en partida no
   if (bad.length){ html.classList.add('fitX'); bad = roots.flatMap(offendersX); }
   if (bad.length) console.warn('[diseño] elementos fuera de pantalla:', bad);
   if (LAYOUT_DEBUG){
@@ -2242,12 +2293,13 @@ function fitCheck(){
       (bad.length ? `\nSe sale: ${bad.slice(0, 4).map(desc).join(', ')}` : '\nNada se sale de la pantalla ✔');
   }
 }
-function scheduleFit(){ if (!fitRaf) fitRaf = requestAnimationFrame(fitCheck); }
-addEventListener('resize', scheduleFit);
-addEventListener('orientationchange', () => setTimeout(scheduleFit, 250));
-if (window.visualViewport) visualViewport.addEventListener('resize', scheduleFit);
+function scheduleFit(full){ if (full !== false) fitFull = true; if (!fitRaf) fitRaf = requestAnimationFrame(fitCheck); }
+const fitSoft = () => scheduleFit(false);
+addEventListener('resize', () => scheduleFit(true));
+addEventListener('orientationchange', () => setTimeout(() => scheduleFit(true), 250));
+if (window.visualViewport) visualViewport.addEventListener('resize', () => scheduleFit(true));
 if (window.ResizeObserver){
-  const ro = new ResizeObserver(scheduleFit);
+  const ro = new ResizeObserver(fitSoft);
   document.querySelectorAll('.screen > .card, #turnBox, #strip, #overOv .card').forEach(el => ro.observe(el));
 }
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(scheduleFit);
@@ -2353,7 +2405,7 @@ const BG = (() => {
   function tap(i, bad){
     const t = tiles[i]; if (!t) return;
     const r = t.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-    const c = bad ? [230, 57, 70] : hex(ANIMALS[i].c);
+    const c = bad ? [230, 57, 70] : hex(animalAt(i).c);
     tintTo[0] = c[0]; tintTo[1] = c[1]; tintTo[2] = c[2];
     glow = bad ? .55 : .42; gx = x / W; gy = y / H;
     rings.push({x, y, c, t:0, life: bad ? .55 : .75, w: bad ? 10 : 7});
@@ -2522,12 +2574,12 @@ const BG = (() => {
   function tapFx(i, kind){
     const t = tiles[i]; if (!t || !TAPFX[kind]) return;
     const r = t.getBoundingClientRect();
-    tfxs.push(makeTapFx(kind, r.left + r.width / 2, r.top + r.height / 2, hex(ANIMALS[i].c), W, H));
+    tfxs.push(makeTapFx(kind, r.left + r.width / 2, r.top + r.height / 2, hex(animalAt(i).c), W, H));
     if (tfxs.length > 6) tfxs.shift();
   }
   const veilSet = {};
   const setVeil = (k, v) => { if (veilSet[k] !== v){ veilSet[k] = v; k[0] === '-' ? veil.style.setProperty(k, v) : veil.style[k] = v; } };
-  let prevBp = 0, slowT = 0, slowN = 0, lastHeat = 0;
+  let prevBp = 0, slowT = 0, slowN = 0, lastHeat = 0, lastSig = '';
   function frame(now){
     requestAnimationFrame(frame);
     if (curQ !== OPT.gfx){ resize(); sizeTop(); }
@@ -2551,13 +2603,20 @@ const BG = (() => {
       if (wasOn) { ctxT.clearRect(0, 0, W, H); motes.length = 0; cps.length = 0; }
       wasOn = false; return;
     }
-    wasOn = true;
     const {p, hp, last10, turn} = pressure();
+    // Bajo: si no hay nada animándose y el calor no cambió de escalón, no se vuelve a dibujar el cuadro
+    if (q.fps){
+      const busy = rings.length || sparks.length || tfxs.length || cps.length || motes.length || Math.abs(glow - .16) > .01 || tint.some((v, k) => Math.abs(v - tintTo[k]) > 1);
+      const sig = Math.round(Math.min(1, (V.heatMin || 0) + hp + (last10 ? .15 : 0) + turn * .15) * 25) + '|' + (last10 ? 1 : 0);
+      if (wasOn && !busy && sig === lastSig) return;
+      lastSig = sig;
+    }
+    wasOn = true;
     ctx.clearRect(0, 0, W, H);
 
     // 0) el ambiente se calienta (más rápido en dificultades altas) y late con la música
     const heat = lastHeat = Math.min(1, (V.heatMin || 0) + hp + (last10 ? .15 : 0) + turn * .15);
-    const bp = beatPulse() * Math.min(1, heat * 1.6);
+    const bp = q.fps ? 0 : beatPulse() * Math.min(1, heat * 1.6);   // Bajo: sin latido por cuadro
     if (heat > .02){
       const k = 1 + .45 * bp;
       const hg = ctx.createRadialGradient(W / 2, H * .55, Math.min(W, H) * .1, W / 2, H * .55, Math.max(W, H) * .85);
@@ -2679,7 +2738,7 @@ function pianoStart(i){
   try{
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
     if (actx.state === 'suspended') actx.resume();
-    const c = actx, t = c.currentTime, f = ANIMALS[i].f;
+    const c = actx, t = c.currentTime, f = animalAt(i).f;
     const g = c.createGain(), lp = c.createBiquadFilter();
     lp.type = 'lowpass'; lp.frequency.setValueAtTime(f * 7, t); lp.frequency.setTargetAtTime(f * 3, t + .02, .5);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.3, t + .006);
@@ -2753,7 +2812,7 @@ function onFx(fx){
     if (fx.ok){
       if (fx.added){
         const who = V && V.players.find(p => p.id === fx.by);
-        toast(`${fx.by === myId ? 'Agregaste' : (who ? who.name : '') + ' agregó'} ${ANIMALS[fx.a].e} · +${fx.pts}`, 'good', 900);
+        toast(`${fx.by === myId ? 'Agregaste' : (who ? who.name : '') + ' agregó'} ${animalAt(fx.a).e} · +${fx.pts}`, 'good', 900);
       }
     } else {
       flash(fx.a, 'bad', 700);
@@ -2801,17 +2860,17 @@ function onFx(fx){
 }
 function renderGame(prev){
   show('game');
-  if (builtCount !== V.unlocked) buildGrid(V.unlocked); else layoutGrid();
+  if (builtCount !== V.unlocked || builtPool !== String(V.phase === 'game' && V.pool || '')) buildGrid(V.unlocked); else layoutGrid();
   const me = V.players.find(p => p.id === myId);
   const turnP = V.players.find(p => p.id === V.turn);
   const myTurn = V.phase === 'game' && V.turn === myId && !V.busy;
   $('#grid').classList.toggle('waiting', !myTurn);
   $('#turnBox').classList.toggle('mine', myTurn);
   const ty = TYPES[typeOf(V)];
-  $('#infoLen').textContent = `${diffOf(V).icon} ${ty.icon} ${V.mode === 'sync' ? '🥁 ' : ''}Cadena: ${V.seqLen}`;
+  setTxt($('#infoLen'), `${diffOf(V).icon} ${ty.icon} ${V.mode === 'sync' ? '🥁 ' : ''}Cadena: ${V.seqLen}`);
   const spect = V.phase === 'game' && me && !me.alive;
   document.body.classList.toggle('spectating', !!spect);
-  $('#spectBar').textContent = spect ? (me.out ? '☠️ Eliminado · estás mirando la partida (sal con 🚪 cuando quieras)' : '👀 Estás mirando la partida') : '';
+  setTxt($('#spectBar'), spect ? (me.out ? '☠️ Eliminado · estás mirando la partida (sal con 🚪 cuando quieras)' : '👀 Estás mirando la partida') : '');
   let txt = '', sub = '';
   if (V.phase === 'game'){
     if (V.turn === myId){
@@ -2827,20 +2886,20 @@ function renderGame(prev){
       if (V.mode === 'sync' && V.seqLen > 0) sub += ' · 👂 escucha el ritmo, te toca copiarlo';
     }
   }
-  $('#turnTxt').textContent = txt; $('#turnSub').textContent = sub;
+  setTxt($('#turnTxt'), txt); setTxt($('#turnSub'), sub);
   const chip = p => `<span class="chip ${p.id === V.turn ? 'turn' : ''} ${p.alive ? '' : 'dead'} ${p.team ? 'tm' + p.team : ''}">${esc(p.name)}${p.id === myId ? ' (tú)' : ''} <b>${p.score || 0}</b></span>`;
   const shown = V.players.filter(p => p.connected !== false || p.score || p.hits);
   if (typeOf(V) === 'teams' && V.phase === 'game'){
-    $('#strip').innerHTML = ['A', 'B'].map(t => {
+    setHTML($('#strip'), ['A', 'B'].map(t => {
       const ps = shown.filter(p => p.team === t), tot = ps.reduce((a, p) => a + (p.score || 0), 0);
       return `<span class="teamTag tm${t}">${TEAMS[t].n} <b>${tot}</b></span>` + ps.map(chip).join('');
-    }).join('');
-  } else $('#strip').innerHTML = shown.map(chip).join('');
+    }).join(''));
+  } else setHTML($('#strip'), shown.map(chip).join(''));
   // textura de teclas de quien tiene el turno (todos la ven); cada animal conserva su color
   const tex = V.phase === 'game' && turnP && turnP.cos && turnP.cos.tex || '';
   tiles.forEach(t => { if ((t.dataset.tex || '') !== tex){ if (tex) t.dataset.tex = tex; else delete t.dataset.tex; } });
   // aviso de tiempo extra: quiénes faltan
-  $('#otBar').textContent = V.overtime ? '⏰ TIEMPO EXTRA · terminan su turno los que faltaban' : '';
+  setTxt($('#otBar'), V.overtime ? '⏰ TIEMPO EXTRA · terminan su turno los que faltaban' : '');
 }
 // ¡TIEMPO EXTRA!: letrero grande + sonido de alarma corta
 function overtimeFx(names){
@@ -2969,9 +3028,9 @@ $('#btnLeave').onclick = leave;
 $('#btnLeave2').onclick = leave;
 $('#btnShare').onclick = async () => {
   const url = location.origin + location.pathname + '?sala=' + V.code;
-  const text = `¡Únete a mi sala de Cadena Animal! Código: ${V.code}`;
+  const text = `¡Únete a mi sala de Animal Party! Código: ${V.code}`;
   try{
-    if (navigator.share) await navigator.share({title:'Cadena Animal', text, url});
+    if (navigator.share) await navigator.share({title:'Animal Party', text, url});
     else { await navigator.clipboard.writeText(url); toast('Enlace copiado 📋', 'good'); }
   }catch(e){}
 };
@@ -2995,8 +3054,8 @@ function applyOpts(){
 }
 let keyWait = -1;
 function renderOpts(){
-  $('#keyList').innerHTML = ANIMALS.map((a, i) =>
-    `<button data-i="${i}" class="${keyWait === i ? 'wait' : ''}">${a.e}<b>${keyWait === i ? '…' : esc(keyName(OPT.keys[i]))}</b></button>`).join('');
+  $('#keyList').innerHTML = ANIMALS.map((_, i) =>
+    `<button data-i="${i}" class="${keyWait === i ? 'wait' : ''}">${animalAt(i).e}<b>${keyWait === i ? '…' : esc(keyName(OPT.keys[i]))}</b></button>`).join('');
   $('#keyList').querySelectorAll('button').forEach(b => b.onclick = () => { keyWait = keyWait === +b.dataset.i ? -1 : +b.dataset.i; renderOpts(); });
   $('#oShowKeys').checked = OPT.showKeys; $('#oGfxAuto').checked = OPT.gfxAuto;
   $('#oGfx').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.v === OPT.gfx));
