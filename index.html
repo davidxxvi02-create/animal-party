@@ -86,7 +86,7 @@ label{display:block;font-size:13px;opacity:.7;margin:0 0 6px 4px}
 #beatCtl .bhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 #beatCtl .bhead small{opacity:.6;font-size:12px}
 #beatPrev{border:none;border-radius:9px;padding:6px 10px;background:rgba(255,255,255,.15);color:#fff;font-size:13px;font-weight:600}
-#beatCtl .beats{display:flex;gap:6px}
+#beatCtl .beats{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
 #beatCtl .beats button{flex:1;border:2px solid transparent;border-radius:10px;padding:8px 4px;background:rgba(255,255,255,.1);color:#fff;font-size:14px;font-weight:700}
 #beatCtl .beats button small{display:block;font-weight:500;opacity:.6;font-size:11px}
 #beatCtl .beats button.sel{border-color:#ffd166;background:rgba(255,209,102,.2)}
@@ -125,7 +125,13 @@ label{display:block;font-size:13px;opacity:.7;margin:0 0 6px 4px}
 @keyframes tickPop{0%{transform:scale(1.9);opacity:.4}100%{transform:scale(1);opacity:1}}
 #muteBtn{border:none;border-radius:999px;padding:4px 10px;background:rgba(255,255,255,.12);color:#fff;font-size:12px}
 #countOv{background:rgba(10,7,25,.88);z-index:40}
-#endOv{z-index:45;background:radial-gradient(circle at 50% 45%,rgba(55,28,105,.94),rgba(8,5,20,.98) 70%);flex-direction:column;overflow:hidden;opacity:0;transition:opacity .45s ease}
+#endOv{z-index:45;background:radial-gradient(circle at 50% 45%,rgba(var(--endC,123,223,242),.16),rgba(8,5,20,.6) 75%);flex-direction:column;overflow:hidden;opacity:0;transition:opacity .9s ease}
+#game.zoomOut{transition:transform 2.8s cubic-bezier(.25,.1,.2,1),filter 2.8s ease,opacity 2.8s ease;transform:scale(.6);filter:brightness(.7) saturate(.8);opacity:.9;pointer-events:none}
+#overOv{background:radial-gradient(circle at 50% 35%,rgba(var(--endC,123,223,242),.45),rgba(12,8,28,.92) 78%)}
+#overOv .card{border-color:rgba(var(--endC,123,223,242),.7);box-shadow:0 0 40px rgba(var(--endC,123,223,242),.35)}
+#overOv h2{color:rgb(var(--endC,255,255,255))}
+#overOv.show .card{animation:resIn .6s cubic-bezier(.2,1.3,.4,1)}
+@keyframes resIn{from{transform:scale(.7);opacity:0}to{transform:none;opacity:1}}
 #endOv.show{opacity:1}
 #endOv.out{opacity:0}
 #endWord{display:flex;gap:.08em;font-size:min(34vw,190px);font-weight:900;letter-spacing:.02em;line-height:1;color:#ffd166;text-shadow:0 0 30px rgba(255,209,102,.55),0 8px 0 #b5651d,0 14px 30px rgba(0,0,0,.6)}
@@ -162,12 +168,32 @@ label{display:block;font-size:13px;opacity:.7;margin:0 0 6px 4px}
 #turnTxt{font-size:21px;font-weight:800}
 #turnSub{font-size:14px;opacity:.8;margin-top:2px;min-height:18px}
 #timer{width:100%;max-width:900px;height:8px;border-radius:8px;background:rgba(255,255,255,.12);overflow:hidden}
-#timerFill{height:100%;width:0;background:#4ade80;border-radius:8px}
+.emo{display:inline-block;width:1.2em;height:1.2em;vertical-align:-.24em;background:url(emoji.webp) no-repeat;background-size:1000% calc(var(--emoRows,1) * 100%);font-style:normal;flex:none}
+.emo.emoB{background-image:url(emoji-big.webp);background-size:1000% 100%}
+#timerFill{height:100%;width:100%;background:#4ade80;border-radius:8px;transform-origin:left center;transform:scaleX(0);will-change:transform}
 #strip{width:100%;max-width:900px;display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
 #strip::-webkit-scrollbar{display:none}
 .chip{flex:none;padding:6px 11px;border-radius:999px;background:rgba(255,255,255,.09);font-size:13px;white-space:nowrap;border:2px solid transparent}
 .chip.turn{border-color:#ffd166;background:rgba(255,209,102,.2)}
 .chip.dead{opacity:.4;text-decoration:line-through}
+.chip.tmA{background:rgba(255,93,108,.22)}.chip.tmB{background:rgba(77,171,247,.22)}
+.chip.tmA.turn,.chip.tmB.turn{border-color:#ffd166}
+.teamTag{flex:none;padding:6px 10px;border-radius:999px;font-size:13px;font-weight:900;color:#fff}
+.teamTag.tmA{background:#ff5d6c}.teamTag.tmB{background:#4dabf7}
+.tdot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.tdot.tmA{background:#ff5d6c}.tdot.tmB{background:#4dabf7}
+#typeCtl .beats{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:6px}
+#spectBar,#otBar{display:none;width:100%;max-width:900px;text-align:center;font-weight:800;font-size:13px;padding:6px 10px;border-radius:10px}
+body.spectating #spectBar{display:block;background:rgba(0,0,0,.35)}
+#otBar:not(:empty){display:block;background:rgba(230,57,70,.35);animation:otPulse .8s ease-in-out infinite alternate}
+@keyframes otPulse{to{background:rgba(230,57,70,.6)}}
+body.spectating #grid{opacity:.55}
+.otBig{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;animation:otIn 2.6s ease forwards}
+.otBig b{font-size:min(14vw,96px);font-weight:900;color:#fff;text-shadow:0 0 30px #e63946,0 6px 0 #8b1e2b;letter-spacing:.02em}
+.otBig small{font-size:16px;font-weight:700;margin-top:8px;opacity:.9}
+@keyframes otIn{0%{opacity:0;transform:scale(2)}12%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:scale(.9)}}
+.tile.shuf{animation:shufIn .3s ease-out}
+@keyframes shufIn{from{transform:scale(.6);opacity:.3}to{transform:none;opacity:1}}
 #grid{flex:1;width:100%;max-width:900px;display:grid;gap:10px;min-height:0;--fs:60px}
 .tile{position:relative;border:none;border-radius:20px;background:var(--c);color:#1b1640;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 6px 0 rgba(0,0,0,.3);transition:transform .08s,filter .2s,box-shadow .12s;min-height:0;overflow:hidden}
 .tile .e{font-size:var(--fs);line-height:1}
@@ -196,9 +222,18 @@ body.notes-off.ingame #toasts{display:none}
 .tile .hk{position:absolute;top:8px;left:10px;font-size:max(12px,calc(var(--fs)*.2));font-weight:900;line-height:1;opacity:.32;color:#1b1640;pointer-events:none;font-family:ui-monospace,Consolas,monospace}
 body.nokeys .tile .hk{display:none}
 /* opciones */
-body.noglow .tile{box-shadow:0 6px 0 rgba(0,0,0,.3)}
-body.noglow #turnBox,body.noglow .chip{box-shadow:none}
-body.nobg #bgfx,body.nobg #fogTop{display:none!important}
+/* calidad gráfica: Bajo (gq0) · Medio (gq1) · Alto (gq2) */
+.gfxPick{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:4px 0 6px}
+.gfxPick button{border:2px solid transparent;border-radius:12px;background:rgba(255,255,255,.08);color:#fff;padding:9px 6px;text-align:center;cursor:pointer}
+.gfxPick button b{display:block;font-size:15px}
+.gfxPick button small{display:block;font-size:11px;opacity:.65;margin-top:3px;line-height:1.25}
+.gfxPick button.on{border-color:#ffd166;background:rgba(255,209,102,.18)}
+body.gq0 *,body.gq1 *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+body.gq0 .tile{box-shadow:0 5px 0 rgba(0,0,0,.3),0 0 0 var(--heatW,0px) var(--heatC,transparent)}
+body.gq0 #turnBox,body.gq0 .chip{box-shadow:none}
+body.gq0 #fogTop,body.gq1 #fogTop{display:none!important}
+body.gq0 .tile,body.gq0 .chip,body.gq0 #turnBox{transition:none!important}
+body.gq1 .tile{box-shadow:0 6px 0 rgba(0,0,0,.3),0 0 0 var(--heatW,0px) var(--heatC,transparent),0 0 calc(var(--heatG,0px) * .5) var(--heatC,transparent)}
 .topR{display:flex;gap:6px;align-items:center}
 .topBtn{border:none;border-radius:999px;padding:4px 9px;background:rgba(255,255,255,.12);color:#fff;font-size:13px;cursor:pointer}
 #fixBtns{position:fixed;right:max(60px,calc(env(safe-area-inset-right) + 60px));bottom:max(12px,env(safe-area-inset-bottom));z-index:9;display:flex;gap:8px}
@@ -207,7 +242,8 @@ body.ingame #fixBtns{display:none}
 .ov .card.wide{max-width:560px;text-align:left;max-height:calc(100dvh - 40px);overflow:auto}
 .ov .card.wide h2{text-align:center}
 .optSec{background:rgba(0,0,0,.2);border-radius:16px;padding:12px 14px;margin:12px 0}
-.optHead{font-weight:800;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+.optHead{font-weight:800;margin-bottom:8px;display:flex;gap:6px;align-items:center}
+.optHead .acLink{margin-left:auto}
 .optRow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;font-size:14.5px;opacity:1;margin:0;cursor:pointer}
 .optRow input{width:20px;height:20px;accent-color:#ffd166}
 .seg{display:flex;background:rgba(0,0,0,.3);border-radius:10px;padding:3px;gap:3px}
@@ -233,6 +269,20 @@ body.ingame #fixBtns{display:none}
 .shopItem button:disabled{opacity:.45;cursor:default}
 .prev{width:100%;height:64px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:34px;background:rgba(255,255,255,.06);overflow:hidden}
 .prev .tile{width:56px;height:56px;border-radius:12px;--fs:30px;min-height:0;box-shadow:0 3px 0 rgba(0,0,0,.3)}
+.prev:has(.tile){gap:5px;padding:0 6px}
+.prev .tile{flex:1 1 0;width:auto;max-width:56px;height:54px;padding:0}
+.prev .tile .e{font-size:20px}
+.cvPrev{position:relative;background:#16112f;cursor:pointer}
+.cvPrev canvas{width:100%;height:100%;display:block}
+.cvPrev small{position:absolute;right:6px;bottom:4px;font-size:10px;opacity:.6}
+/* texturas de teclas: un dibujo encima del color de cada animal */
+.tile[data-tex]{background-color:var(--c)}
+.tile[data-tex="t_rayas"]{background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.24) 0 9px,transparent 9px 20px)}
+.tile[data-tex="t_puntos"]{background-image:radial-gradient(circle,rgba(255,255,255,.32) 0 3px,transparent 3.5px),radial-gradient(circle,rgba(0,0,0,.1) 0 3px,transparent 3.5px);background-size:18px 18px,18px 18px;background-position:0 0,9px 9px}
+.tile[data-tex="t_cuadros"]{background-image:conic-gradient(rgba(0,0,0,.13) 25%,transparent 0 50%,rgba(0,0,0,.13) 0 75%,transparent 0);background-size:24px 24px}
+.tile[data-tex="t_gelatina"]{background-image:radial-gradient(ellipse 60% 35% at 35% 18%,rgba(255,255,255,.65),transparent 70%),linear-gradient(180deg,rgba(255,255,255,.18),transparent 45%,rgba(0,0,0,.22))}
+.tile[data-tex="t_madera"]{background-image:repeating-radial-gradient(ellipse 140% 40% at 20% 50%,rgba(70,35,0,.14) 0 3px,transparent 3px 11px),linear-gradient(90deg,rgba(70,35,0,.1),transparent 50%,rgba(70,35,0,.1))}
+.tile[data-tex="t_tejido"]{background-image:repeating-linear-gradient(45deg,rgba(0,0,0,.12) 0 2px,transparent 2px 8px),repeating-linear-gradient(-45deg,rgba(255,255,255,.18) 0 2px,transparent 2px 8px)}
 .prev .tile .n,.prev .tile .hk{display:none}
 /* buscador de partidas */
 .roomList{display:flex;flex-direction:column;gap:8px;min-height:80px}
@@ -243,36 +293,6 @@ body.ingame #fixBtns{display:none}
 .roomRow button{border:none;border-radius:10px;padding:9px 14px;font-weight:800;background:#7bdff2;color:#1b1640;cursor:pointer}
 .roomRow button:disabled{opacity:.4;cursor:default}
 .roomEmpty{text-align:center;opacity:.65;font-size:14px;padding:18px 6px}
-/* fondos de partida (solo para quien los tiene) */
-body.ingame[data-bg="b_atardecer"],.prev[data-bg="b_atardecer"]{background:linear-gradient(180deg,#2b1055 0%,#7a2a6b 45%,#e0644a 82%,#f6a64b 100%) fixed}
-body.ingame[data-bg="b_oceano"],.prev[data-bg="b_oceano"]{background:radial-gradient(ellipse at 50% -10%,#3fa7d6 0%,#145a8c 42%,#071d3a 100%) fixed}
-body.ingame[data-bg="b_bosque"],.prev[data-bg="b_bosque"]{background:radial-gradient(circle at 50% 0%,#3f7d4e,#163d27 60%,#08170f) fixed}
-body.ingame[data-bg="b_espacio"],.prev[data-bg="b_espacio"]{background:radial-gradient(circle,#fff 0 1px,transparent 1.5px) 0 0/97px 89px,radial-gradient(circle,rgba(255,255,255,.7) 0 1px,transparent 1.5px) 30px 40px/61px 67px,radial-gradient(circle at 50% 30%,#2b1a5e,#07051a 70%) fixed}
-body.ingame[data-bg="b_synth"],.prev[data-bg="b_synth"]{background:repeating-linear-gradient(90deg,rgba(255,42,109,.35) 0 1px,transparent 1px 48px) bottom/100% 36% no-repeat,linear-gradient(180deg,#0d0221 0%,#3b0a57 52%,#ff2a6d 63%,#1a0933 64%,#0d0221 100%) fixed}
-body.ingame[data-bg="b_dulce"],.prev[data-bg="b_dulce"]{background:linear-gradient(160deg,#ff5fa2,#b14aed 50%,#5b6cff) fixed}
-/* fondos con movimiento: una capa que solo se desplaza (transform = barato para la tarjeta gráfica) */
-#bgLayer{position:fixed;inset:0;z-index:-1;pointer-events:none;display:none}
-body.ingame:not([data-bg=""])[data-bg] #bgLayer{display:block}
-.bgw{position:absolute;inset:0;overflow:hidden;display:block}
-.bgl{position:absolute;left:-200px;top:-200px;right:-200px;bottom:-200px;display:block;will-change:transform}
-.prev{position:relative}
-.prev[data-bg]{background-attachment:scroll!important}
-body.nobg .bgl{animation-play-state:paused!important}
-@media (prefers-reduced-motion:reduce){.bgl{animation:none!important}}
-[data-bg="b_atardecer"] .bgl{background:radial-gradient(ellipse 110px 26px at 60px 60px,rgba(255,214,190,.28),transparent 70%),radial-gradient(ellipse 160px 34px at 260px 170px,rgba(255,190,170,.2),transparent 70%);background-size:420px 260px;animation:bgAt 50s linear infinite}
-@keyframes bgAt{to{transform:translateX(420px)}}
-[data-bg="b_oceano"] .bgl{background:repeating-linear-gradient(100deg,rgba(255,255,255,.07) 0 26px,transparent 26px 90px),radial-gradient(circle at 30px 30px,rgba(200,240,255,.5) 0 3px,transparent 4px) 0 0/140px 160px;animation:bgOc 9s ease-in-out infinite alternate}
-@keyframes bgOc{from{transform:translate(-45px,0)}to{transform:translate(45px,-160px)}}
-[data-bg="b_bosque"] .bgl{background:radial-gradient(circle at 40px 50px,rgba(225,255,140,.95) 0 2px,rgba(225,255,140,.25) 4px,transparent 8px),radial-gradient(circle at 130px 120px,rgba(225,255,140,.8) 0 1.5px,rgba(225,255,140,.2) 3px,transparent 7px);background-size:180px 180px;animation:bgBo 22s linear infinite,bgFlick 2.6s ease-in-out infinite alternate}
-@keyframes bgBo{to{transform:translate(60px,-180px)}}
-@keyframes bgFlick{from{opacity:.45}to{opacity:1}}
-[data-bg="b_espacio"] .bgl{background:radial-gradient(circle at 20px 30px,#fff 0 1px,transparent 1.6px),radial-gradient(circle at 90px 70px,rgba(255,255,255,.8) 0 1.4px,transparent 2px),radial-gradient(circle at 60px 120px,rgba(190,210,255,.9) 0 1px,transparent 1.6px),radial-gradient(circle at 130px 20px,rgba(255,255,255,.6) 0 .8px,transparent 1.4px);background-size:160px 160px;animation:bgEs 40s linear infinite}
-@keyframes bgEs{to{transform:translate(-160px,160px)}}
-[data-bg="b_synth"] .bgw{-webkit-mask-image:linear-gradient(transparent 63%,#000 75%);mask-image:linear-gradient(transparent 63%,#000 75%)}
-[data-bg="b_synth"] .bgl{background:repeating-linear-gradient(0deg,rgba(255,42,109,.55) 0 2px,transparent 2px 40px);animation:bgSy 1.4s linear infinite}
-@keyframes bgSy{to{transform:translateY(40px)}}
-[data-bg="b_dulce"] .bgl{background:radial-gradient(circle at 20px 20px,#fff6 0 3px,transparent 3.5px),radial-gradient(circle at 80px 60px,#ffe08a 0 3px,transparent 3.5px),radial-gradient(circle at 50px 110px,#8af0ff 0 3px,transparent 3.5px),radial-gradient(circle at 120px 30px,#ff9ad5 0 2.5px,transparent 3px);background-size:150px 150px;animation:bgDu 7s linear infinite}
-@keyframes bgDu{to{transform:translateY(150px)}}
 /* efectos de entrada de turno */
 #tfx{position:fixed;inset:0;pointer-events:none;z-index:12;display:flex;align-items:center;justify-content:center;opacity:0}
 #tfx.rayo{animation:fxRayo .6s ease-out}
@@ -424,8 +444,13 @@ body.nobg .bgl{animation-play-state:paused!important}
       </div>
       <div id="pubDesc" class="desc"></div>
     </div>
+    <div id="typeCtl" class="pick">
+      <div class="bhead"><span>Tipo de partida <small id="typeWho"></small></span></div>
+      <div class="beats"></div>
+      <div id="typeDesc" class="desc"></div>
+    </div>
     <div id="modeCtl" class="pick">
-      <div class="bhead"><span>Modo de juego <small id="modeWho"></small></span></div>
+      <div class="bhead"><span>Ritmo <small id="modeWho"></small></span></div>
       <div class="beats">
         <button data-m="normal">🎵 Normal<small>Solo repite la cadena</small></button>
         <button data-m="sync">🥁 Sincronización<small>Repite también el ritmo</small></button>
@@ -451,8 +476,7 @@ body.nobg .bgl{animation-play-state:paused!important}
     <ul id="plist"></ul>
     </div>
     <div class="lobActions">
-    <button id="btnReady" class="btn green">¡Listo!</button>
-    <button id="btnStart" class="btn mt">Iniciar partida</button>
+    <button id="btnStart" class="btn green">Iniciar partida</button>
     <div id="startHint"></div>
     <button id="btnLeave" class="btn ghost mt">Salir</button>
     </div>
@@ -465,6 +489,7 @@ body.nobg .bgl{animation-play-state:paused!important}
   <div id="turnBox"><div id="turnTxt">…</div><div id="turnSub"></div></div>
   <div id="timer"><div id="timerFill"></div></div>
   <div id="strip"></div>
+  <div id="otBar"></div><div id="spectBar"></div>
   <div id="grid"></div>
 </section>
 
@@ -496,7 +521,6 @@ body.nobg .bgl{animation-play-state:paused!important}
   <button id="btnLeave2" class="btn ghost mt">Salir</button>
 </div></div>
 
-<div id="bgLayer"><span class="bgw"><i class="bgl"></i></span></div>
 <div id="tfx"></div>
 <div id="askOv" class="ov"><div class="card">
   <div class="big" id="askIcon">🚪</div>
@@ -514,11 +538,13 @@ body.nobg .bgl{animation-play-state:paused!important}
     <label class="optRow"><span>Mostrar las teclas en los animales</span><input type="checkbox" id="oShowKeys"></label>
   </div>
   <div class="optSec">
-    <div class="optHead">✨ Efectos visuales</div>
-    <label class="optRow"><span>Vibración</span><input type="checkbox" id="oShake"></label>
-    <label class="optRow"><span>Brillo de los contornos</span><input type="checkbox" id="oGlow"></label>
-    <label class="optRow"><span>Fondo animado (humo, ondas, chispas)</span><input type="checkbox" id="oBg"></label>
-    <div class="optRow"><span>Partículas</span><div class="seg" id="oParts"><button data-v="0">Apagadas</button><button data-v="1">Pocas</button><button data-v="2">Muchas</button></div></div>
+    <div class="optHead">🖥️ Calidad gráfica</div>
+    <div class="gfxPick" id="oGfx">
+      <button data-v="0"><b>Bajo</b><small>Para celulares sencillos. Sin humo ni vibración, 30 fps.</small></button>
+      <button data-v="1"><b>Medio</b><small>Efectos ligeros. Bueno para la mayoría de celulares.</small></button>
+      <button data-v="2"><b>Alto</b><small>Todos los efectos: humo, brasas, vibración y brillo.</small></button>
+    </div>
+    <label class="optRow"><span>Bajar la calidad sola si el juego va lento</span><input type="checkbox" id="oGfxAuto"></label>
   </div>
   <div class="optSec">
     <div class="optHead">🔔 Avisos durante la partida</div>
@@ -605,6 +631,64 @@ const SYNC_TOL = .28, SYNC_MIN_TOL = 120;            // modo sincronización: ma
 const PTS_HIT = 1, PTS_BONUS = 3, PTS_FAIL = 5;      // +1 por acierto, +3 al agregar, −5 al fallar
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// ---------- emojis como imágenes (dibujados en una PC con Windows): se ven igual en todos los aparatos ----------
+// emoji.webp = hoja con todos los emojis del juego (celdas de 72 px, 10 por fila); emoji-big.webp = los 10 animales a 160 px
+const EMO_LIST = /*EMO*/["🎵","🛒","⚙","🐮","🐱","🐶","🐭","🔎","📤","🔒","🌐","🥁","🔊","🚪","🏆","⌨","🖥","🔔","👤","🐔","🐷","🐑","🐴","🦆","🐸","💖","⭐","🔥","🫧","🎉","⚡","🌀","🎆","📺","👑","🌊","☀","🌧","🌌","💫","🖼","🦓","🐞","🏁","🍬","🪵","🧶","🕺","🎸","🎤","🏠","💎","🪇","🪩","🌴","🔇","🌱","💀","☠","🎯","🥊","🤝","🔀","🙌","👋","✨","💗","💕","🌟","🎶","🐢","👀","😩","💤","👂","⏰","🥇","🥈","🥉","🎮","✅","❌","⏱","📋","⬜","🪙","🟢","👥"]/*EMO*/;
+const EMO_V = /*EMOV*/1796570645/*EMOV*/;
+const EMO = (() => {
+  const COLS = 10, CELL = 72, BIGC = 160;
+  const idx = new Map(EMO_LIST.map((e, i) => [e, i])), big = new Map(ANIMALS.map((a, i) => [a.e, i]));
+  const rows = Math.max(1, Math.ceil(EMO_LIST.length / COLS));
+  const sheet = new Image(), bigSheet = new Image();
+  if (!EMO_LIST.length) return {conv(){}, spr: () => null, ready: () => false};
+  sheet.src = 'emoji.webp?v=' + EMO_V; bigSheet.src = 'emoji-big.webp?v=' + EMO_V;
+  document.documentElement.style.setProperty('--emoRows', rows);
+  const rx = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp('(?:' + [...EMO_LIST].sort((a, b) => b.length - a.length).map(rx).join('|') + ')\\uFE0F?', 'gu');
+  const pos = i => `${(i % COLS) / (COLS - 1) * 100}% ${rows > 1 ? Math.floor(i / COLS) / (rows - 1) * 100 : 0}%`;
+  function node(k){
+    const el = document.createElement('i'), b = big.get(k);
+    el.className = b != null ? 'emo emoB' : 'emo';
+    el.style.backgroundPosition = b != null ? `${b / 9 * 100}% 0` : pos(idx.get(k));
+    el.setAttribute('role', 'img'); el.setAttribute('aria-label', k);
+    return el;
+  }
+  const SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'OPTION', 'TITLE', 'NOSCRIPT']);
+  function conv(root){
+    if (!root) return;
+    if (root.nodeType === 3){ root = root.parentNode; if (!root) return; }
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), list = [];
+    for (let n; (n = w.nextNode());){ re.lastIndex = 0; if (re.test(n.data) && !(n.parentNode && SKIP.has(n.parentNode.nodeName))) list.push(n); }
+    for (const n of list){
+      const f = document.createDocumentFragment(), d = n.data; let last = 0;
+      d.replace(re, (m, off) => {
+        if (off > last) f.append(d.slice(last, off));
+        f.append(node(m.replace(/️/g, ''))); last = off + m.length; return m;
+      });
+      if (last < d.length) f.append(d.slice(last));
+      n.replaceWith(f);
+    }
+  }
+  conv(document.body);
+  new MutationObserver(ms => {
+    for (const m of ms){
+      if (m.type === 'characterData') conv(m.target);
+      else m.addedNodes.forEach(n => { if (n.nodeType === 1 || n.nodeType === 3) conv(n); });
+    }
+  }).observe(document.body, {childList:true, subtree:true, characterData:true});
+  // para el lienzo (partículas): un recorte de la hoja, o null si todavía no cargó
+  const cache = {};
+  function spr(e, size){
+    const k = e.replace(/️/g, ''), b = big.get(k), i = idx.get(k), img = b != null ? bigSheet : sheet;
+    if ((b == null && i == null) || !img.complete || !img.naturalWidth) return null;
+    const key = k + size; if (cache[key]) return cache[key];
+    const c = document.createElement('canvas'); c.width = c.height = size;
+    const cs = b != null ? BIGC : CELL, sx = b != null ? b * BIGC : (i % COLS) * CELL, sy = b != null ? 0 : Math.floor(i / COLS) * CELL;
+    c.getContext('2d').drawImage(img, sx, sy, cs, cs, 0, 0, size, size);
+    return cache[key] = c;
+  }
+  return {conv, spr, ready: () => sheet.complete && sheet.naturalWidth > 0};
+})();
 
 let peer = null, conn = null, isHost = false, myId = null, leaving = false;
 let V = null;             // estado visto (todos)
@@ -617,31 +701,43 @@ let localDeadline = 0, localTotal = 1;
 let gotStartFx = false;                     // llegó la señal de inicio (si no, entraste a una partida ya empezada)
 // ---------- opciones del jugador (se guardan en este dispositivo) ----------
 const DEF_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
-const DEF_OPT = {keys:DEF_KEYS, showKeys:true, shake:true, glow:true, bgfx:true, parts:2, notes:'bottom'};
+// calidad gráfica por defecto según el aparato: celulares modestos empiezan en Bajo
+const GFX_DEF = (() => {
+  const mob = matchMedia('(pointer:coarse)').matches || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+  const mem = navigator.deviceMemory || 8, cores = navigator.hardwareConcurrency || 8;
+  if (mob) return mem <= 4 || cores <= 4 ? 0 : 1;
+  return mem <= 2 || cores <= 2 ? 1 : 2;
+})();
+const DEF_OPT = {keys:DEF_KEYS, showKeys:true, gfx:GFX_DEF, gfxAuto:true, notes:'bottom'};
 const OPT = (() => {
   let o = {}; try{ o = JSON.parse(localStorage.getItem('ca_opts') || '{}') || {}; }catch(e){}
+  ['shake', 'glow', 'bgfx', 'parts'].forEach(k => delete o[k]);         // opciones viejas
   const r = Object.assign({}, DEF_OPT, o);
+  if (![0, 1, 2].includes(r.gfx)) r.gfx = GFX_DEF;
   r.keys = (Array.isArray(r.keys) && r.keys.length === 10 ? r.keys : DEF_KEYS).map(String);   // copia: nunca tocar DEF_KEYS
   return r;
 })();
 const saveOpts = () => { try{ localStorage.setItem('ca_opts', JSON.stringify(OPT)); }catch(e){} };
 // ---------- tienda: catálogo (de momento todo gratis) ----------
 const SHOP = [
-  {slot:'bg', t:'Fondos', d:'Un fondo con movimiento para tus partidas (solo lo ves tú).', items:[
-    {id:'b_atardecer', n:'Atardecer', e:'🌅', price:0}, {id:'b_oceano', n:'Océano', e:'🌊', price:0}, {id:'b_bosque', n:'Bosque', e:'🌲', price:0},
-    {id:'b_espacio', n:'Espacio', e:'🪐', price:0}, {id:'b_synth', n:'Synthwave', e:'🌆', price:0}, {id:'b_dulce', n:'Dulces', e:'🍭', price:0}]},
-  {slot:'parts', t:'Partículas', d:'Lo que sale de cada animal que tocas en tu turno. ¡Todos lo ven!', items:[
+  {slot:'parts', t:'Toque', d:'Partículas que salen de cada animal que tocas en tu turno. ¡Todos las ven!', items:[
     {id:'p_corazon', n:'Corazones', e:'💖', price:0}, {id:'p_estrella', n:'Estrellas', e:'⭐', price:0}, {id:'p_fuego', n:'Fuego', e:'🔥', price:0},
     {id:'p_nota', n:'Notas', e:'🎵', price:0}, {id:'p_burbuja', n:'Burbujas', e:'🫧', price:0}, {id:'p_confeti', n:'Confeti', e:'🎉', price:0}]},
   {slot:'fx', t:'Presentación', d:'Efecto y sonido cuando empieza tu turno. ¡Todos lo ven y lo oyen!', items:[
     {id:'f_rayo', n:'Rayo', e:'⚡', price:0}, {id:'f_ondas', n:'Ondas', e:'🌀', price:0}, {id:'f_fuegos', n:'Fuegos artificiales', e:'🎆', price:0},
     {id:'f_glitch', n:'Glitch', e:'📺', price:0}, {id:'f_corona', n:'Corona', e:'👑', price:0}, {id:'f_redoble', n:'Redoble', e:'🥁', price:0}]},
+  {slot:'tapbg', t:'Fondo al tocar', d:'Un efecto en el fondo, del color de cada animal que tocas en tu turno. ¡Todos lo ven!', items:[
+    {id:'g_ola', n:'Ola', e:'🌊', price:0}, {id:'g_rayos', n:'Rayos de luz', e:'☀️', price:0}, {id:'g_lluvia', n:'Lluvia', e:'🌧️', price:0},
+    {id:'g_aurora', n:'Aurora', e:'🌌', price:0}, {id:'g_estallido', n:'Estrellas fugaces', e:'💫', price:0}, {id:'g_marco', n:'Marco de luz', e:'🖼️', price:0}]},
+  {slot:'tex', t:'Texturas', d:'Una textura en las teclas durante tu turno; cada animal conserva su color. ¡Todos la ven!', items:[
+    {id:'t_rayas', n:'Rayas', e:'🦓', price:0}, {id:'t_puntos', n:'Puntos', e:'🐞', price:0}, {id:'t_cuadros', n:'Cuadros', e:'🏁', price:0},
+    {id:'t_gelatina', n:'Gelatina', e:'🍬', price:0}, {id:'t_madera', n:'Madera', e:'🪵', price:0}, {id:'t_tejido', n:'Tejido', e:'🧶', price:0}]},
 ];
 const SHOP_IDS = {}; SHOP.forEach(c => c.items.forEach(it => SHOP_IDS[it.id] = c.slot));
 // solo se aceptan cosas que existen en el catálogo, cada una en su lugar
 function cleanCos(c){
   const o = {}; if (!c || typeof c !== 'object') return o;
-  ['parts', 'bg', 'fx'].forEach(k => { if (typeof c[k] === 'string' && SHOP_IDS[c[k]] === k) o[k] = c[k]; });
+  ['parts', 'tapbg', 'fx', 'tex'].forEach(k => { if (typeof c[k] === 'string' && SHOP_IDS[c[k]] === k) o[k] = c[k]; });
   return o;
 }
 function randomCos(){                       // los jugadores de relleno también "compraron" cosas
@@ -653,7 +749,7 @@ let COS = {owned:new Set(), equip:{}, logged:false};
 const myCos = () => COS.logged ? cleanCos(COS.equip) : {};
 
 // ---------- utilidades UI ----------
-function show(id){ document.body.classList.toggle('ingame', id === 'game'); document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id)); if (typeof scheduleFit === 'function') scheduleFit(); }
+function show(id){ document.body.classList.toggle('ingame', id === 'game'); if (id !== 'game') document.body.classList.remove('spectating'); document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id)); if (typeof scheduleFit === 'function') scheduleFit(); }
 function busy(txt){ $('#busyTxt').textContent = txt; $('#busy').classList.add('show'); }
 function unbusy(){ $('#busy').classList.remove('show'); }
 function toast(txt, kind='', ms=1700){
@@ -784,6 +880,27 @@ const BEATS = [
   {name:'Dembow', icon:'🔥', bpm:96,
    kick:[0,4,8,12], snare:[3,6,11,14], ghost:[], clap:[3,11], hat:[2,6,10,14], open:[],
    fill:[[13,180],[14,150],[15,120]]},
+  {name:'Rock',   icon:'🎸', bpm:110,
+   kick:[0,7,8], snare:[4,12], ghost:[], clap:[], hat:[0,2,4,6,8,10,12,14], open:[],
+   fill:[[8,220],[10,190],[12,160],[14,130]]},
+  {name:'Boom bap', icon:'🎤', bpm:90,
+   kick:[0,3,10], snare:[4,12], ghost:[15], clap:[], hat:[0,2,4,6,8,10,12,14], open:[6],
+   fill:[[12,180],[14,140]]},
+  {name:'House',  icon:'🏠', bpm:122,
+   kick:[0,4,8,12], snare:[], ghost:[], clap:[4,12], hat:[], open:[2,6,10,14],
+   fill:[[12,200],[13,180],[14,160],[15,140]]},
+  {name:'Trap',   icon:'💎', bpm:140,
+   kick:[0,6,11], snare:[8], ghost:[], clap:[8], hat:[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15], open:[],
+   fill:[[12,170],[14,150],[15,130]]},
+  {name:'Cumbia', icon:'🪇', bpm:96,
+   kick:[0,8], snare:[], ghost:[6,14], clap:[4,12], hat:[2,3,6,7,10,11,14,15], open:[],
+   fill:[[13,190],[14,160],[15,130]]},
+  {name:'Disco',  icon:'🪩', bpm:116,
+   kick:[0,4,8,12], snare:[4,12], ghost:[], clap:[], hat:[0,4,8,12], open:[2,6,10,14],
+   fill:[[12,210],[13,180],[14,150],[15,120]]},
+  {name:'Reggae', icon:'🌴', bpm:80,
+   kick:[8], snare:[8], ghost:[], clap:[], hat:[2,6,10,14], open:[],
+   fill:[[13,170],[14,140],[15,110]]},
 ];
 const music = {on:false, beat:0, step:0, next:0, timer:null, out:null, speed:1, stopAt:0, press:0, last:0, drone:null};
 let musicMuted = localStorage.getItem('ca_mute') === '1';
@@ -995,7 +1112,8 @@ function chillKeys(m, t, dur, vol){
 function chillTick(){
   if (!chill.on || !actx) return;
   const c = actx, spb = 60 / CHILL_BPM / 2;              // corcheas
-  while (chill.next < c.currentTime + .2){
+  if (chill.next < c.currentTime + .02) chill.next = c.currentTime + .08;   // si el timer se atrasó, no amontonar notas
+  while (chill.next < c.currentTime + .6){
     const s = chill.step, bar = Math.floor(s / 8) % 4, e = s % 8;
     const t = chill.next + (e % 2 ? spb * .17 : 0) + (Math.random() - .5) * .012;   // swing + leve humanización
     if (e === 0) CHILL_CH[bar].forEach((m, k) => chillKeys(m, t + k * .012, spb * 7.4, .05));
@@ -1009,7 +1127,7 @@ function chillTick(){
     // bombo suave
     if (e === 0 || e === 5){
       const o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(42, t + .14);
-      g.gain.setValueAtTime(.32, t); g.gain.exponentialRampToValueAtTime(.001, t + .3); o.connect(g).connect(chill.out); o.start(t); o.stop(t + .32);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.3, t + .005); g.gain.exponentialRampToValueAtTime(.001, t + .3); o.connect(g).connect(chill.out); o.start(t); o.stop(t + .32);
     }
     // aro/snare apagado en 2 y 4
     if (e === 2 || e === 6){
@@ -1017,10 +1135,10 @@ function chillTick(){
       f.type = 'bandpass'; f.frequency.value = 1800; f.Q.value = .8;
       g.gain.setValueAtTime(.09, t); g.gain.exponentialRampToValueAtTime(.001, t + .16); n.connect(f).connect(g).connect(chill.out); n.start(t); n.stop(t + .2);
     }
-    // hi-hat suave
-    { const n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); n.buffer = chill.nb;
-      f.type = 'highpass'; f.frequency.value = 7000; const v = (e % 2 ? .018 : .03) * (.7 + Math.random() * .5);
-      g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + .05); n.connect(f).connect(g).connect(chill.out); n.start(t); n.stop(t + .07); }
+    // hi-hat muy suave, solo en tiempos fuertes
+    if (e % 2 === 0){ const n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); n.buffer = chill.nb;
+      f.type = 'bandpass'; f.frequency.value = 6000; f.Q.value = .7; const v = .014 * (.8 + Math.random() * .3);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .004); g.gain.exponentialRampToValueAtTime(.0005, t + .06); n.connect(f).connect(g).connect(chill.out); n.start(t); n.stop(t + .07); }
     // campanitas pentatónicas, de vez en cuando
     if (Math.random() < .14){
       const m = CHILL_BELL[Math.floor(Math.random() * CHILL_BELL.length)], o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain();
@@ -1046,11 +1164,8 @@ function chillStart(){
     const d = c.createDelay(1), fb = c.createGain(), wet = c.createGain(), ef = c.createBiquadFilter();
     d.delayTime.value = 60 / CHILL_BPM * .75; fb.gain.value = .35; wet.gain.value = .5; ef.type = 'lowpass'; ef.frequency.value = 2200;
     chill.echo = c.createGain(); chill.echo.connect(d); d.connect(ef).connect(fb).connect(d); ef.connect(wet).connect(chill.out);
-    // vinilo
-    const v = c.createBufferSource(), vg = c.createGain(); v.buffer = chill.vb = chill.vb || chillVinyl(); v.loop = true; vg.gain.value = .5;
-    v.connect(vg).connect(chill.out); v.start(); chill.crackle = v;
-    chill.on = true; chill.step = 0; chill.next = c.currentTime + .1;
-    chill.timer = setInterval(chillTick, 50); chillTick();
+    chill.on = true; chill.step = 0; chill.next = c.currentTime + .15;
+    chill.timer = setInterval(chillTick, 100); chillTick();
   }catch(e){ chill.on = false; }
 }
 function chillStop(fast){
@@ -1063,7 +1178,13 @@ function chillWanted(){
   const a = document.querySelector('.screen.active');
   return chill.armed && !musicMuted && !music.on && !document.hidden && a && a.id !== 'game';
 }
-function chillSync(){ chillWanted() ? chillStart() : chillStop(music.on); }
+let chillOffAt = 0;
+function chillSync(){
+  if (chillWanted()){ chillOffAt = 0; chillStart(); return; }
+  // al cambiar de pantalla puede no haber ninguna activa un instante: esperar antes de cortar (evita cortes y reinicios)
+  if (music.on || musicMuted || document.hidden || !chill.armed){ chillOffAt = 0; chillStop(music.on); return; }
+  if (!chillOffAt) chillOffAt = Date.now(); else if (Date.now() - chillOffAt > 900) chillStop(false);
+}
 setInterval(chillSync, 300);
 ['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, () => { chill.armed = true; chillSync(); }, {capture:true}));
 document.addEventListener('visibilitychange', chillSync);
@@ -1074,62 +1195,64 @@ function finaleSound(){
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
     if (actx.state === 'suspended') actx.resume();
   }catch(e){ return 0; }
-  const c = actx, t0 = c.currentTime + .05, roll = 1.45, hit = t0 + roll;
-  const out = c.createGain(); out.gain.value = .55; out.connect(c.destination);
+  // melodía de cierre: arpegio que sube, pequeño giro y acorde final que brilla (≈ 3 s)
+  const c = actx, t0 = c.currentTime + .08, e8 = .15, hit = t0 + 6 * e8 + .12;
+  const out = c.createGain(); out.gain.value = .5; out.connect(c.destination);
   // reverberación de sala de concierto
   const ir = c.createBuffer(2, c.sampleRate * 2.6, c.sampleRate);
   for (let ch = 0; ch < 2; ch++){ const d = ir.getChannelData(ch); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3.2); }
   const rev = c.createConvolver(); rev.buffer = ir;
   const wet = c.createGain(); wet.gain.value = .45; rev.connect(wet).connect(out);
   const bus = c.createGain(); bus.connect(out); bus.connect(rev);
-  // redoble que crece y acelera
-  for (let x = 0; x < 1; ){
-    const t = t0 + x * roll;
-    drumSnare(c, t, bus, .18 + .75 * x * x);
-    x += .055 - .03 * x;
-  }
-  [[.62, 200], [.74, 170], [.86, 140], [.93, 110]].forEach(([p, f]) => drumTom(c, t0 + p * roll, bus, f));
-  drumNoise(c, t0, bus, 'highpass', 6000, roll, .05);
-  // pa-pa... ¡PAAAM!
-  drumKick(c, hit - .3, bus); drumSnare(c, hit - .3, bus, .9);
-  drumKick(c, hit - .15, bus); drumSnare(c, hit - .15, bus, .9);
-  drumKick(c, hit, bus); drumKick(c, hit + .01, bus);
-  drumNoise(c, hit, bus, 'highpass', 3500, 2.8, .45);                   // platillo largo
-  const boom = c.createOscillator(), bg = c.createGain();               // timbal grave
-  boom.frequency.setValueAtTime(70, hit); boom.frequency.exponentialRampToValueAtTime(42, hit + 1.5);
-  bg.gain.setValueAtTime(.9, hit); bg.gain.exponentialRampToValueAtTime(.001, hit + 2);
-  boom.connect(bg).connect(bus); boom.start(hit); boom.stop(hit + 2.1);
-  // acorde final de metales (Do mayor) que se apaga lento
-  [65.41, 130.81, 164.81, 196, 261.63, 329.63, 392, 523.25].forEach((f, k) => {
+  const pluck = (f, t, len, v) => {                                      // tipo marimba/celesta
+    const o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), g2 = c.createGain();
+    o.type = 'triangle'; o.frequency.value = f; o2.type = 'sine'; o2.frequency.value = f * 4; g2.gain.value = .22;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.001, t + len);
+    o.connect(g); o2.connect(g2).connect(g); g.connect(bus); o.start(t); o2.start(t); o.stop(t + len + .05); o2.stop(t + len + .05);
+  };
+  // arpegio: Sol · Do · Mi · Sol · Mi · Sol → ¡Do!
+  [392, 523.25, 659.25, 783.99, 659.25, 783.99].forEach((f, k) => pluck(f, t0 + k * e8, .5, .22));
+  [130.81, 196].forEach((f, k) => pluck(f, t0 + k * 3 * e8, .9, .2));    // bajo suave
+  drumNoise(c, t0, bus, 'highpass', 7000, 6 * e8 + .1, .03);             // aire que sube
+  drumKick(c, hit, bus);
+  drumNoise(c, hit, bus, 'highpass', 5000, 2.4, .16);                    // platillo suave
+  // acorde final (Do mayor con 9.ª) con un colchón cálido que se apaga lento
+  [130.81, 196, 261.63, 329.63, 392, 587.33].forEach((f, k) => {
     const lp = c.createBiquadFilter(); lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(500, hit); lp.frequency.linearRampToValueAtTime(2600, hit + .06); lp.frequency.exponentialRampToValueAtTime(700, hit + 2.8);
-    const g = c.createGain(), v = k === 0 ? .1 : .055;
-    g.gain.setValueAtTime(0, hit); g.gain.linearRampToValueAtTime(v, hit + .03);
-    g.gain.setTargetAtTime(v * .55, hit + .05, .25); g.gain.setTargetAtTime(0, hit + 1.4, .55);
+    lp.frequency.setValueAtTime(900, hit); lp.frequency.linearRampToValueAtTime(2400, hit + .08); lp.frequency.exponentialRampToValueAtTime(800, hit + 2.6);
+    const g = c.createGain(), v = k === 0 ? .07 : .045;
+    g.gain.setValueAtTime(0, hit); g.gain.linearRampToValueAtTime(v, hit + .04);
+    g.gain.setTargetAtTime(v * .6, hit + .06, .3); g.gain.setTargetAtTime(0, hit + 1.5, .5);
     lp.connect(g).connect(bus);
-    [-6, 6].forEach(cents => {
+    [-7, 7].forEach(cents => {
       const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = cents;
-      const vib = c.createOscillator(), vg = c.createGain(); vib.frequency.value = 5.2; vg.gain.value = 5;
-      vib.connect(vg).connect(o.detune);
-      o.connect(lp); o.start(hit); vib.start(hit); o.stop(hit + 4.2); vib.stop(hit + 4.2);
+      o.connect(lp); o.start(hit); o.stop(hit + 3.8);
     });
   });
-  setTimeout(() => out.disconnect(), (roll + 4.6) * 1000);
-  return roll * 1000;
+  // campanitas que suben después del acorde
+  [1046.5, 1318.5, 1568, 2093].forEach((f, k) => pluck(f, hit + .12 + k * .09, 1.4, .09));
+  setTimeout(() => out.disconnect(), (hit - c.currentTime + 4.5) * 1000);
+  return (hit - c.currentTime) * 1000;
 }
-function endCinematic(done){
+// fin de partida: el tablero se aleja mientras suena la melodía de cierre; luego los resultados (en el color de la temperatura final)
+let endHeatRGB = null;
+function endCinematic(done, subTxt){
   const ov = $('#endOv'), word = $('#endWord'), sub = $('#endSub'), flash = ov.querySelector('.endFlash');
   const letters = [...word.children];
+  try{ endHeatRGB = BG.heatRGB(); }catch(e){ endHeatRGB = null; }
+  const rgb = (endHeatRGB || [123, 223, 242]).join(',');
+  document.documentElement.style.setProperty('--endC', rgb);
   ov.querySelectorAll('.endBurst').forEach(e => e.remove());
   letters.forEach(l => l.classList.remove('in')); word.classList.remove('boom'); sub.classList.remove('in');
+  sub.textContent = subTxt || '¡Se acabó el tiempo!';
   ov.classList.remove('out', 'shake'); flash.classList.remove('go');
-  musicStop(true);
-  const hitMs = finaleSound() || 1450;
+  musicStop(false);                                              // la música se desvanece en vez de cortarse
+  const g = $('#game'); g.classList.remove('zoomOut'); void g.offsetWidth; g.classList.add('zoomOut');
+  const hitMs = finaleSound() || 1100;
   ov.classList.add('show'); void ov.offsetWidth;
-  letters.forEach((l, i) => setTimeout(() => l.classList.add('in'), 150 + i * (hitMs - 450) / 3));
+  letters.forEach((l, i) => setTimeout(() => l.classList.add('in'), 200 + i * (hitMs - 380) / 3));
   setTimeout(() => {
-    for (let i = 0; i < 4; i++) playAnimal(i);                 // los animales cantan el acorde final
-    word.classList.add('boom'); ov.classList.add('shake'); flash.classList.add('go');
+    word.classList.add('boom'); flash.classList.add('go');
     try{ navigator.vibrate && navigator.vibrate(120); }catch(e){}
     const n = Math.min(ANIMALS.length, V && V.unlocked || 4) || 4;
     for (let k = 0; k < 14; k++){
@@ -1139,10 +1262,10 @@ function endCinematic(done){
       s.style.setProperty('--r', (Math.random() * 360 - 180) + 'deg');
       ov.appendChild(s);
     }
-    setTimeout(() => sub.classList.add('in'), 350);
+    setTimeout(() => sub.classList.add('in'), 300);
   }, hitMs);
-  setTimeout(() => { ov.classList.add('out'); done && done(); }, END_MS - 500);
-  setTimeout(() => ov.classList.remove('show', 'out'), END_MS);
+  setTimeout(() => { ov.classList.add('out'); done && done(); }, END_MS - 900);
+  setTimeout(() => { ov.classList.remove('show', 'out'); g.classList.remove('zoomOut'); }, END_MS);
 }
 // cuenta de entrada con baquetas
 function stickClick(t, accent){
@@ -1221,7 +1344,7 @@ function createRoom(){
   peer.on('open', id => {
     myId = id;
     S = {code, max:4, phase:'lobby', players:[{id, name, ready:false, alive:true, host:true, connected:true, cos:cleanCos(myCos())}],
-         seq:[], turn:null, idx:0, unlocked:4, winner:null, busy:false, timerTotal:1, beat:0, mins:2, mode:'normal', rhythm:[], cur:[], turnNo:0, pub:false, leader:id, diff:1};
+         seq:[], turn:null, idx:0, unlocked:4, winner:null, busy:false, timerTotal:1, beat:0, mins:2, mode:'normal', rhythm:[], cur:[], turnNo:0, pub:false, leader:id, diff:1, type:'classic'};
     unbusy(); broadcast(); botLoop();
   });
   peer.on('connection', c => {
@@ -1303,8 +1426,18 @@ const DIFFS = [
   {n:'Extremo', icon:'☠️', base:2200, step:130, min:600,  squeeze:.40, music:1.0, tol:.18, unlock:[3, 6, 9],   desc:'Para valientes: casi sin margen y la música termina al doble de velocidad.'},
 ];
 const diffOf = s => DIFFS[s && s.diff != null ? s.diff : 1] || DIFFS[1];
-const hostProg = () => gameEnd ? Math.max(0, Math.min(1, 1 - (gameEnd - Date.now()) / (S.mins * 60000))) : 0;
-const tapMs = () => { const d = diffOf(S); return Math.max(d.min, (d.base - S.seq.length * d.step) * (1 - d.squeeze * hostProg())); };
+// muerte súbita: desde el primer segundo se juega como si fuera el final (poco tiempo por toque)
+const hostProg = () => S.type === 'sudden' || S.overtime ? 1 : gameEnd ? Math.max(0, Math.min(1, 1 - (gameEnd - Date.now()) / (S.mins * 60000))) : 0;
+const TYPES = {
+  classic: {n:'Clásico',       icon:'🎯', d:'Suma puntos repitiendo la cadena. Fallar resta 5. Gana quien tenga más puntos.'},
+  sudden:  {n:'Muerte súbita', icon:'⚡', d:'Empieza al rojo vivo: música a toda velocidad y casi sin tiempo por toque desde el primer segundo.'},
+  elim:    {n:'Eliminación',   icon:'🥊', d:'Fallar no resta puntos: te elimina. Los eliminados se quedan mirando. Gana el último en pie (o el mejor si se acaba el tiempo).'},
+  teams:   {n:'Equipos',       icon:'🤝', d:'Rojo contra Azul: los turnos se alternan entre equipos y los puntos de cada uno se suman al de su equipo.'},
+  shuffle: {n:'Revuelto',      icon:'🔀', d:'Los animales cambian de lugar en cada turno: memoriza el animal, no la posición.'},
+};
+const TEAMS = {A:{n:'Rojo', c:'#ff5d6c'}, B:{n:'Azul', c:'#4dabf7'}};
+const typeOf = s => TYPES[s && s.type] ? s.type : 'classic';
+const tapMs = () => { const d = diffOf(S); return Math.max(d.min, (d.base - S.seq.length * d.step) * (1 - d.squeeze * hostProg()) * (S.type === 'sudden' ? .8 : 1)); };
 function setTimer(ms){
   clearTimeout(hostTimer);
   hostDeadline = Date.now() + ms; S.timerTotal = ms;
@@ -1327,7 +1460,7 @@ function handle(id, msg){
       if (livePlayers() >= S.max){ c && c.send({t:'reject', r:'La sala está llena'}); setTimeout(() => c && c.close(), 300); return; }
       if (p) return;
       const np = {id, name:String(msg.name || 'Jugador').slice(0,14), ready:false, alive:true, host:false, connected:true, cos:cleanCos(msg.cos)};
-      if (S.phase === 'game') Object.assign(np, {score:0, hits:0, fails:0, turns:0, best:0});   // entra a mitad de partida
+      if (S.phase === 'game') midJoinSetup(np);                        // entra a mitad de partida
       S.players.push(np);
       if (S.phase === 'game') sendFx({kind:'joined', name:np.name}); else lobbyMsg(`🙌 ${np.name} entró`);
       broadcast(); return;
@@ -1360,7 +1493,10 @@ function handle(id, msg){
       if (id === S.leader && S.phase === 'lobby'){ S.beat = Math.min(BEATS.length - 1, Math.max(0, msg.v|0)); broadcast(); }
       return;
     case 'start':
-      if (id === S.leader && S.phase === 'lobby' && S.players.length >= MIN_P && S.players.every(x => x.ready)) startGame();
+      if (id === S.leader && S.phase === 'lobby' && S.players.length >= MIN_P) startGame();
+      return;
+    case 'type':
+      if (id === S.leader && S.phase === 'lobby'){ S.type = TYPES[msg.v] ? msg.v : 'classic'; broadcast(); }
       return;
     case 'cos':                                              // cambió lo que tiene equipado de la tienda
       if (p){ p.cos = cleanCos(msg.v); broadcast(); } return;
@@ -1411,9 +1547,29 @@ function dropPlayer(id){
     else broadcast();
   } else broadcast();
 }
+// alguien entra con la partida empezada: 0 puntos; en eliminación solo mira; en equipos va al equipo con menos gente
+function midJoinSetup(np){
+  Object.assign(np, {score:0, hits:0, fails:0, turns:0, best:0, afk:0});
+  if (S.type === 'elim'){ np.alive = false; np.spect = true; }
+  if (S.type === 'teams'){
+    const n = t => S.players.filter(x => x.connected && x.team === t).length;
+    np.team = n('A') <= n('B') ? 'A' : 'B';
+  }
+}
+// rondas: cada quien debe jugar una vez por ronda; si el tiempo se acaba a mitad de ronda hay tiempo extra
+const roundPending = () => (S.roundLeft || []).filter(id => { const p = find(id); return p && p.alive && p.connected; });
 function startGame(){
   S.phase = 'game'; S.seq = []; S.idx = 0; S.unlocked = 4; S.winner = null; S.ended = false; S.rhythm = []; S.cur = []; S.holds = []; S.curHolds = []; S.lastTap = null; S.addHold = null;
-  S.players.forEach(p => { p.alive = true; p.score = 0; p.hits = 0; p.fails = 0; p.turns = 0; p.best = 0; });
+  S.type = typeOf(S); S.overtime = false; S.roundLeft = []; S.elimOrder = []; S.perm = null; S.tappedTurn = -1;
+  S.heatMin = S.type === 'sudden' ? .85 : 0;
+  S.players.forEach(p => { p.alive = true; p.score = 0; p.hits = 0; p.fails = 0; p.turns = 0; p.best = 0; p.afk = 0; p.spect = false; p.out = false; delete p.team; });
+  if (S.type === 'teams'){                                  // equipos parejos al azar y turnos intercalados Rojo/Azul
+    const sh = S.players.slice().sort(() => Math.random() - .5);
+    sh.forEach((p, i) => { p.team = i % 2 ? 'B' : 'A'; });
+    const A = sh.filter(p => p.team === 'A'), B = sh.filter(p => p.team === 'B');
+    S.players = [];
+    for (let i = 0; i < Math.max(A.length, B.length); i++){ if (A[i]) S.players.push(A[i]); if (B[i]) S.players.push(B[i]); }
+  }
   gameEnd = 0;
   nextBotAt = Date.now() + rnd(20000, 45000);       // en salas públicas puede llegar gente a mitad de partida
   bots.forEach((b, id) => {                       // muy de vez en cuando alguien se desconecta a mitad de partida
@@ -1428,7 +1584,7 @@ function startGame(){
     if (!S || S.phase !== 'game') return;
     gameEnd = Date.now() + S.mins * 60000;
     clearTimeout(gameTimer);
-    gameTimer = setTimeout(() => { if (S && S.phase === 'game' && !S.ended) finish(); }, S.mins * 60000);
+    gameTimer = setTimeout(timeUp, S.mins * 60000);
     startTurn(first);
   }, countMs);
 }
@@ -1437,7 +1593,22 @@ function nextAlive(fromId){
   for (let k = 1; k <= n; k++){ const p = S.players[(i + k + n) % n]; if (p.alive) return p.id; }
   return null;
 }
+// se acabó el tiempo: si a alguien todavía le falta su turno en esta ronda → ¡tiempo extra! (termina cuando todos jugaron)
+function timeUp(){
+  if (!S || S.phase !== 'game' || S.ended) return;
+  const pend = roundPending();
+  if (!pend.length || S.players.filter(x => x.alive).length < 2){ finish(); return; }
+  S.overtime = true;
+  sendFx({kind:'overtime', names:pend.map(id => find(id).name)});
+  broadcast();
+}
 function startTurn(pid){
+  if (!roundPending().length) S.roundLeft = S.players.filter(p => p.alive && p.connected).map(p => p.id);   // empieza una ronda nueva
+  if (S.type === 'shuffle'){                                // revuelto: los animales cambian de lugar en cada turno
+    const perm = [...Array(S.unlocked).keys()];
+    for (let i = perm.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [perm[i], perm[j]] = [perm[j], perm[i]]; }
+    S.perm = perm;
+  }
   S.turn = pid; S.idx = 0; S.busy = false; S.turnNo = (S.turnNo || 0) + 1; S.cur = []; S.curHolds = []; S.lastTap = null;
   setTimer(tapMs() + 1800);
   broadcast();
@@ -1459,6 +1630,7 @@ function processTap(id, a, dt){
   if (S.phase !== 'game' || S.busy || id !== S.turn) return;
   if (a < 0 || a >= S.unlocked) return;
   const tp = find(id), sync = S.mode === 'sync';
+  tp.afk = 0; S.tappedTurn = S.turnNo;                  // tocó algo: no está ausente
   dt = Math.max(0, Math.min(10000, +dt || 0));
   if (S.idx > 0) S.cur.push(dt);                       // intervalos de este turno (para el siguiente)
   if (S.idx < S.seq.length){
@@ -1524,41 +1696,85 @@ function processRelease(id, a, dur){
     }
   }
 }
-// Fallar no elimina: resta puntos y la cadena vuelve a empezar con el siguiente jugador.
+// Fallar resta puntos y la cadena vuelve a empezar con el siguiente jugador (en eliminación, te elimina).
+const TIMEOUT_TXT = 'se le acabó el tiempo';
 function fail(id, reason){
   const p = find(id); if (!p || S.phase !== 'game' || S.ended) return;
   clearTimer(); S.busy = true;
-  p.fails++; p.score -= PTS_FAIL;
-  sendFx({kind:'fail', id, name:p.name, reason, pts:-PTS_FAIL, chain:S.seq.length});
+  const elim = S.type === 'elim';
+  p.fails++;
+  if (elim){ p.alive = false; p.out = true; (S.elimOrder = S.elimOrder || []).push(p.id); }
+  else p.score -= PTS_FAIL;
+  // ausente: se le acabó el tiempo sin tocar nada; 2 turnos seguidos así (2 rondas) → fuera
+  let afkOut = false;
+  if (reason === TIMEOUT_TXT && S.tappedTurn !== S.turnNo && !bots.has(id) && !elim){ p.afk = (p.afk || 0) + 1; afkOut = p.afk >= 2; }
+  sendFx({kind:'fail', id, name:p.name, reason, pts:elim ? 0 : -PTS_FAIL, chain:S.seq.length, elim,
+    left:elim ? S.players.filter(x => x.alive).length : 0});
   S.seq = []; S.idx = 0; S.rhythm = []; S.holds = []; S.lastTap = null; S.addHold = null;
   broadcast();
-  setTimeout(() => { if (S && S.phase === 'game') nextTurn(id); }, 1800);
+  setTimeout(() => {
+    if (!S || S.phase !== 'game') return;
+    if (afkOut) afkKick(p);
+    nextTurn(id);
+  }, 1800);
+}
+function afkKick(p){
+  sendFx({kind:'afk', id:p.id, name:p.name});
+  p.alive = false;
+  if (p.id === myId){ p.spect = true; return; }             // el anfitrión no se puede sacar de su propia sala: pasa a mirar
+  const c = conns.get(p.id);
+  try{ c && c.send({t:'reject', r:'Te sacamos de la partida por inactividad (2 rondas sin tocar nada).'}); }catch(e){}
+  conns.delete(p.id); p.connected = false;
+  setTimeout(() => { try{ c && c.close(); }catch(e){} }, 300);
+  if (S.leader === p.id) reassignLeader();
 }
 function nextTurn(fromId){
   if (S.ended) return;
   const p = find(fromId); if (p) p.turns++;
+  S.roundLeft = (S.roundLeft || []).filter(x => x !== fromId);
   if (S.players.filter(x => x.alive).length < 2){ finish(); return; }
-  startTurn(nextAlive(fromId));
+  const pend = roundPending();
+  if (S.overtime && !pend.length){ finish(); return; }        // todos completaron la ronda del tiempo extra
+  let nx = nextAlive(fromId);
+  if (S.overtime){                                          // en tiempo extra solo juegan los que faltaban
+    const n = S.players.length, i = S.players.findIndex(q => q.id === fromId);
+    for (let k = 1; k <= n; k++){ const q = S.players[(i + k + n) % n]; if (pend.includes(q.id)){ nx = q.id; break; } }
+  }
+  startTurn(nx);
 }
 function finish(){
   if (S.ended) return;
   S.ended = true;
   clearTimer(); clearTimeout(gameTimer); gameEnd = 0;
-  const sorted = S.players.slice().sort((x, y) => y.score - x.score);
-  let place = 0, prev = null;
-  const results = sorted.map((x, i) => {
-    if (x.score !== prev){ place = i + 1; prev = x.score; }
-    return {id:x.id, name:x.name, place, score:x.score, hits:x.hits, fails:x.fails, best:x.best, left:!x.connected};
+  const type = typeOf(S), elimIdx = id => (S.elimOrder || []).indexOf(id);
+  let teams = null;
+  if (type === 'teams'){
+    teams = ['A', 'B'].map(t => ({t, n:TEAMS[t].n, c:TEAMS[t].c, score:S.players.filter(x => x.team === t).reduce((a, x) => a + (x.score || 0), 0)}))
+      .sort((a, b) => b.score - a.score);
+    teams.forEach((tm, i) => { tm.place = i && tm.score === teams[0].score ? 1 : i + 1; });
+  }
+  // clave de orden: en eliminación primero los que siguen en pie, luego los eliminados (el último en caer, mejor)
+  const key = x => type === 'elim' ? [x.alive && !x.spect ? 1 : 0, x.alive ? x.score : elimIdx(x.id), x.score]
+    : type === 'teams' ? [-(teams.find(tm => tm.t === x.team) || {place:9}).place, x.score, 0] : [x.score, 0, 0];
+  const cmp = (a, b) => { const ka = key(a), kb = key(b); for (let k = 0; k < 3; k++) if (ka[k] !== kb[k]) return kb[k] - ka[k]; return 0; };
+  const pool = S.players.filter(x => !(type === 'elim' && x.spect && !x.hits && !x.fails));   // quien entró solo a mirar no cuenta
+  const sorted = pool.slice().sort(cmp);
+  const results = [];
+  sorted.forEach((x, i) => {
+    const place = type === 'teams' ? (teams.find(tm => tm.t === x.team) || {place:2}).place
+      : i && cmp(sorted[i - 1], x) === 0 ? results[i - 1].place : i + 1;          // empate → mismo lugar
+    results.push({id:x.id, name:x.name, place, score:x.score, hits:x.hits, fails:x.fails, best:x.best, left:!x.connected, team:x.team || null, out:!!x.out});
   });
   S.turn = null; S.busy = true;
-  sendFx({kind:'results', results, mins:S.mins});
+  sendFx({kind:'results', results, mins:S.mins, type, teams, overtime:!!S.overtime});
   broadcast();
   setTimeout(() => { if (S && S.phase === 'game') toLobby(); }, END_MS + 400);   // tras la cinemática de FIN
 }
 function toLobby(){
   S.players = S.players.filter(p => p.connected);
-  S.players.forEach(p => { p.ready = false; p.alive = true; });
+  S.players.forEach(p => { p.ready = false; p.alive = true; p.spect = false; p.out = false; p.afk = 0; });
   S.phase = 'lobby'; S.seq = []; S.idx = 0; S.turn = null; S.winner = null; S.unlocked = 4; S.busy = false;
+  S.overtime = false; S.heatMin = 0; S.perm = null; S.roundLeft = [];
   if (S.max < S.players.length) S.max = S.players.length;
   broadcast();
   // al terminar, la mayoría se va (más aún quien quedó de último); unos pocos se quedan a "una más"
@@ -1714,7 +1930,8 @@ function botJoinMid(){
   const used = new Set(S.players.map(p => p.name.toLowerCase()));
   const name = fillName(used), id = fakeId(), b = makeProfile();
   lobbyHumor(b); bots.set(id, b);
-  S.players.push({id, name, ready:false, alive:true, host:false, connected:true, cos:randomCos(), score:0, hits:0, fails:0, turns:0, best:0});
+  const np = {id, name, ready:false, alive:true, host:false, connected:true, cos:randomCos()};
+  midJoinSetup(np); S.players.push(np);
   sendFx({kind:'joined', name});
   broadcast();
   // a algunos no les gusta lo que ven y se van rápido; otros quizá se van más tarde
@@ -1750,19 +1967,16 @@ function botLoop(){
           if (Math.random() < .6) botLeave(id); else b.patience += rnd(15000, 40000);
           return;
         }
-        if (p.ready && Math.random() < .0012){                 // le dio sin querer a "ya no estoy listo"
-          p.ready = false; broadcast(); botReadyLater(id, 1500, 6000);
-        }
       });
-      // si un jugador de relleno quedó de anfitrión, inicia cuando todos están listos
+      // si un jugador de relleno quedó de anfitrión, inicia después de un rato (ya no hay botón de "listo")
       const lb = bots.get(S.leader);
-      if (lb && S.leader !== myId && S.players.length >= MIN_P && S.players.every(x => x.ready)){
-        if (!lb.startAt) lb.startAt = now + rnd(2500, 8000);
+      if (lb && S.leader !== myId && S.players.length >= MIN_P){
+        if (!lb.startAt) lb.startAt = now + rnd(7000, 16000);
         else if (now >= lb.startAt){ lb.startAt = 0; startGame(); }
       } else if (lb) lb.startAt = 0;
     } else if (S.phase === 'game' && !S.ended && gameEnd){
       // sala pública con cupo: de vez en cuando alguien entra a la partida ya empezada (no en el último medio minuto)
-      if (S.pub && gameEnd - now > 30000 && livePlayers() < S.max && now >= nextBotAt){
+      if (S.pub && S.type !== 'elim' && gameEnd - now > 30000 && livePlayers() < S.max && now >= nextBotAt){
         if (Math.random() < .6) botJoinMid();
         nextBotAt = now + rnd(15000, 50000);
       }
@@ -1875,7 +2089,7 @@ function renderLobby(){
     const li = document.createElement('li');
     const canAct = lead && p.id !== myId;
     li.innerHTML = `<span>${p.id === V.leader ? '👑 ' : ''}${esc(p.name)}${p.id === myId ? ' <small>(tú)</small>' : ''}</span>
-      <span class="pr"><span class="st ${p.ready ? 'ok' : ''}">${p.ready ? '✅ Listo' : '⏳ No listo'}</span>${canAct
+      <span class="pr">${canAct
         ? `<button class="pa" data-a="host" data-id="${p.id}" title="Hacer anfitrión">👑</button>${p.host ? '' : `<button class="pa kick" data-a="kick" data-id="${p.id}" title="Expulsar">✕</button>`}` : ''}</span>`;
     list.appendChild(li);
   });
@@ -1928,17 +2142,17 @@ function renderLobby(){
     const i = +b.dataset.b; act({t:'beat', v:i}); musicStart(i, 0, 4); updateMusicBtns();
   });
   if (music.on && music.stopAt && music.beat !== vb) musicStop(true);
-  const me = V.players.find(p => p.id === myId);
-  const rb = $('#btnReady');
-  rb.textContent = me && me.ready ? 'Ya no estoy listo' : '¡Estoy listo!';
-  rb.className = 'btn ' + (me && me.ready ? 'ghost' : 'green');
-  const allReady = V.players.every(p => p.ready);
+  const vt = typeOf(V);
+  $('#typeWho').textContent = lead ? '(tú eliges)' : '(elige el anfitrión)';
+  $('#typeCtl .beats').innerHTML = Object.entries(TYPES).map(([k, t]) =>
+    `<button data-t="${k}" class="${k === vt ? 'sel' : ''}" ${lead ? '' : 'disabled'}>${t.icon} ${t.n}</button>`).join('');
+  $('#typeCtl .beats').querySelectorAll('button').forEach(b => b.onclick = () => act({t:'type', v:b.dataset.t}));
+  $('#typeDesc').textContent = TYPES[vt].d + (vt === 'teams' && V.players.length < 4 ? ' (Mejor con 4 o más jugadores.)' : '');
   const enough = V.players.length >= MIN_P;
   $('#btnStart').style.display = lead ? 'block' : 'none';
-  $('#btnStart').disabled = !(allReady && enough);
+  $('#btnStart').disabled = !enough;
   $('#startHint').textContent = !enough ? 'Se necesitan al menos 2 jugadores. ¡Comparte el código!'
-    : !allReady ? 'Esperando a que todos estén listos…'
-    : lead ? '¡Todo listo! Puedes iniciar.' : 'Esperando a que el anfitrión inicie…';
+    : lead ? '¡Listo para jugar! Inicia cuando quieras.' : 'Esperando a que el anfitrión inicie…';
 }
 
 let builtCount = 0;
@@ -1966,9 +2180,14 @@ function layoutGrid(){
   const c = Math.ceil(n / 2);
   g.style.gridTemplateColumns = `repeat(${c},1fr)`;
   g.style.gridTemplateRows = 'repeat(2,1fr)';
+  // modo revuelto: el anfitrión manda en qué casilla va cada animal (cambia en cada turno)
+  const perm = V && V.phase === 'game' && Array.isArray(V.perm) && V.perm.length === n ? V.perm : null;
   tiles.forEach((t, i) => {
-    t.style.gridColumn = i < 4 ? (i % 2) + 1 : Math.floor(i / 2) + 1;
-    t.style.gridRow = i < 4 ? Math.floor(i / 2) + 1 : (i % 2) + 1;
+    const j = perm ? perm.indexOf(i) : i;
+    const col = j < 4 ? (j % 2) + 1 : Math.floor(j / 2) + 1, row = j < 4 ? Math.floor(j / 2) + 1 : (j % 2) + 1;
+    if (t.dataset.pos && t.dataset.pos !== col + ',' + row){ t.classList.remove('shuf'); void t.offsetWidth; t.classList.add('shuf'); }
+    t.dataset.pos = col + ',' + row;
+    t.style.gridColumn = col; t.style.gridRow = row;
   });
   const W = g.clientWidth, H = g.clientHeight, gap = 10;
   if (!W || !H) return;
@@ -2038,15 +2257,81 @@ scheduleFit();
 // · cada toque tiñe el fondo con el color del animal y lanza una onda + chispas desde su cuadro
 // · la presión del tiempo se ve como humo que sube desde abajo: más denso, más alto y más rojo
 //   a medida que se acaba la partida; late cuando se te acaba el turno; en los últimos 10 s hay brasas
+// ---------- "fondo al tocar": efectos dibujados en el lienzo del fondo (también sirven para la vista previa de la tienda) ----------
+const TAPFX = {g_ola:1.1, g_rayos:1.1, g_lluvia:1.3, g_aurora:1.5, g_estallido:.9, g_marco:.9};
+function makeTapFx(kind, x, y, c, W, H){
+  const e = {kind, x, y, c, t:0, life:TAPFX[kind] || 1, rot:Math.random() * 6.28};
+  if (kind === 'g_lluvia') e.drops = Array.from({length:26}, () => ({x:Math.random() * W, d:Math.random() * .35, v:.8 + Math.random() * .6, l:30 + Math.random() * 60}));
+  if (kind === 'g_estallido') e.st = Array.from({length:16}, (_, k) => ({a:k / 16 * 6.283 + Math.random() * .3, v:.6 + Math.random() * .6}));
+  return e;
+}
+function drawTapFx(ctx, e, W, H){
+  const q = e.t / e.life, rgb = e.c.join(','), M = Math.max(W, H), bell = Math.sin(Math.PI * q);
+  ctx.save();
+  if (e.kind === 'g_ola'){                              // círculo lleno que se expande
+    const r = 20 + q * M * .95, g = ctx.createRadialGradient(e.x, e.y, r * .55, e.x, e.y, r);
+    g.addColorStop(0, `rgba(${rgb},0)`); g.addColorStop(.8, `rgba(${rgb},${.32 * (1 - q)})`); g.addColorStop(1, `rgba(${rgb},0)`);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(e.x, e.y, r, 0, 6.283); ctx.fill();
+  } else if (e.kind === 'g_rayos'){                     // haces de luz que giran desde el animal
+    ctx.translate(e.x, e.y); ctx.rotate(e.rot + q * .9);
+    ctx.fillStyle = `rgba(${rgb},${.22 * bell})`;
+    for (let k = 0; k < 10; k++){ ctx.rotate(6.283 / 10); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(M, -M * .09); ctx.lineTo(M, M * .09); ctx.closePath(); ctx.fill(); }
+  } else if (e.kind === 'g_lluvia'){                    // rayitas de color que caen por toda la pantalla
+    ctx.strokeStyle = `rgba(${rgb},${.55 * (1 - q)})`; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath();
+    for (const d of e.drops){ const p = Math.max(0, q - d.d) * d.v; if (!p) continue; const y = -d.l + p * (H + d.l) * 1.4; ctx.moveTo(d.x, y); ctx.lineTo(d.x, y + d.l); }
+    ctx.stroke();
+  } else if (e.kind === 'g_aurora'){                    // bandas onduladas que cruzan la pantalla
+    ctx.lineCap = 'round';
+    for (let b = 0; b < 3; b++){
+      ctx.strokeStyle = `rgba(${rgb},${(.22 - b * .05) * bell})`; ctx.lineWidth = 34 - b * 8; ctx.beginPath();
+      for (let x = -20; x <= W + 20; x += 24){ const y = e.y + (b - 1) * 46 + Math.sin(x / 120 + q * 5 + b) * 34; x < 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+      ctx.stroke();
+    }
+  } else if (e.kind === 'g_estallido'){                 // estrellas fugaces con estela
+    ctx.strokeStyle = `rgba(${rgb},${1 - q})`; ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.beginPath();
+    for (const s of e.st){ const d = q * M * .55 * s.v, d0 = Math.max(0, d - 70); ctx.moveTo(e.x + Math.cos(s.a) * d0, e.y + Math.sin(s.a) * d0); ctx.lineTo(e.x + Math.cos(s.a) * d, e.y + Math.sin(s.a) * d); }
+    ctx.stroke();
+    ctx.fillStyle = `rgba(255,255,255,${1 - q})`;
+    for (const s of e.st){ const d = q * M * .55 * s.v; ctx.fillRect(e.x + Math.cos(s.a) * d - 2, e.y + Math.sin(s.a) * d - 2, 4, 4); }
+  } else if (e.kind === 'g_marco'){                     // los bordes de la pantalla se iluminan
+    const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .3, W / 2, H / 2, M * .75);
+    g.addColorStop(0, `rgba(${rgb},0)`); g.addColorStop(1, `rgba(${rgb},${.55 * bell})`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  }
+  ctx.restore();
+}
+// vista previa en la tienda: un mini fondo con el efecto en el color de un animal al azar
+function previewTapFx(cv, kind){
+  if (!cv || !TAPFX[kind]) return;
+  const ctx = cv.getContext('2d'), W = cv.width, H = cv.height, a = ANIMALS[Math.floor(Math.random() * 6)];
+  const c = [1, 3, 5].map(k => parseInt(a.c.slice(k, k + 2), 16));
+  const e = makeTapFx(kind, W * .3, H * .55, c, W, H); let last = performance.now();
+  cancelAnimationFrame(cv._raf);
+  const step = now => {
+    e.t += Math.min(.05, (now - last) / 1000); last = now;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = a.c; ctx.globalAlpha = .9; ctx.beginPath(); ctx.arc(W * .3, H * .55, 14, 0, 6.283); ctx.fill(); ctx.globalAlpha = 1;
+    if (e.t < e.life){ drawTapFx(ctx, e, W, H); cv._raf = requestAnimationFrame(step); }
+  };
+  cv._raf = requestAnimationFrame(step);
+}
 const BG = (() => {
   const cv = document.createElement('canvas'); cv.id = 'bgfx'; document.body.prepend(cv);
   const veil = document.createElement('div'); veil.id = 'fogTop'; document.body.appendChild(veil);   // bruma tenue por encima del tablero
   const ctx = cv.getContext('2d');
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let W = 0, H = 0, dpr = 1;
+  // niveles de calidad: escala del lienzo, humo, ceniza, vibración, chispas y tope de fps
+  const QL = [
+    {scale:.5,  smoke:0,  motes:0,  shake:0,  sparks:5,  cps:.4, fps:30},
+    {scale:.75, smoke:.45, motes:.4, shake:.6, sparks:8, cps:.7, fps:0},
+    {scale:1.5, smoke:1,  motes:1,  shake:1,  sparks:12, cps:1,  fps:0}];
+  const Q = () => QL[OPT.gfx] || QL[1];
+  let curQ = -1;
   const resize = () => {
-    W = innerWidth; H = innerHeight;
-    dpr = Math.min(devicePixelRatio || 1, 1.5); if (W * H * dpr * dpr > 2.6e6) dpr = 1;
+    W = innerWidth; H = innerHeight; curQ = OPT.gfx;
+    const q = Q();
+    dpr = Math.min(devicePixelRatio || 1, q.scale); if (q.scale > 1 && W * H * dpr * dpr > 2.6e6) dpr = 1;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   };
@@ -2072,7 +2357,7 @@ const BG = (() => {
     tintTo[0] = c[0]; tintTo[1] = c[1]; tintTo[2] = c[2];
     glow = bad ? .55 : .42; gx = x / W; gy = y / H;
     rings.push({x, y, c, t:0, life: bad ? .55 : .75, w: bad ? 10 : 7});
-    const n = calm ? 4 : bad ? 18 : 12;
+    const n = calm ? 4 : Math.round(Q().sparks * (bad ? 1.5 : 1));
     for (let k = 0; k < n; k++){
       const a = Math.random() * Math.PI * 2, v = 90 + Math.random() * 260;
       sparks.push({x, y, vx:Math.cos(a) * v, vy:Math.sin(a) * v, t:0, life:.45 + Math.random() * .4, c, s:2 + Math.random() * 3});
@@ -2081,6 +2366,7 @@ const BG = (() => {
   }
 
   function pressure(){
+    if (V && V.phase === 'game' && V.overtime) return {p:1, hp:1, last10:true, turn:0};
     if (!V || V.phase !== 'game' || !localEnd) return {p:0, last10:false, turn:0};
     const left = Math.max(0, localEnd - performance.now());
     const prog = Math.max(0, Math.min(1, 1 - left / localTotalGame)) || 0;
@@ -2127,7 +2413,7 @@ const BG = (() => {
       rootS.setProperty('--heatW', (1 + 2.5 * q).toFixed(1) + 'px');
     }
     // vibración: golpea con cada tiempo de la música y se calma entre tiempos
-    const base = calm || !OPT.shake ? 0 : Math.max(0, (h - .25) / .75) * 2.2 + (last10 ? 1.4 : 0) + turn;
+    const base = calm || !Q().shake ? 0 : Q().shake * Math.max(0, (h - .25) / .75) * 2.2 + (last10 ? 1.4 : 0) + turn;
     const amp = base * (.3 + .9 * pulse);
     if (now - jitT < 33) return; jitT = now;
     if (now - jitListT > 500){ jitListT = now; jitEls = [...document.querySelectorAll(JIT)]; }
@@ -2165,7 +2451,7 @@ const BG = (() => {
     if (!motes.length && !cps.length && heat < .05){ if (topDirty){ ctxT.clearRect(0, 0, W, H); topDirty = false; } return; }
     topDirty = true;
     ctxT.clearRect(0, 0, W, H);
-    moteAcc += (calm ? .3 : 1) * [0, .45, 1][OPT.parts] * (heat * heat * 30 + (last10 ? 14 : 0)) * (W / 900 + .4) * dt;
+    moteAcc += (calm ? .3 : 1) * Q().motes * (heat * heat * 30 + (last10 ? 14 : 0)) * (W / 900 + .4) * dt;
     while (moteAcc > 1 && motes.length < 90){
       moteAcc--;
       const ember = Math.random() < .25 + .45 * heat;
@@ -2186,7 +2472,7 @@ const BG = (() => {
   }
   // ---- partículas de la tienda: lo que "emana" quien toca, y ráfagas de los efectos de turno ----
   const cps = [], emoCache = {};
-  const emoSpr = e => emoCache[e] || (emoCache[e] = (() => {
+  const emoSpr = e => EMO.spr(e, 48) || emoCache[e] || (emoCache[e] = (() => {
     const c = document.createElement('canvas'); c.width = c.height = 48;
     const g = c.getContext('2d'); g.font = '36px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(e, 24, 27); return c;
@@ -2211,13 +2497,12 @@ const BG = (() => {
     if (cps.length > 140) cps.splice(0, cps.length - 140);
   }
   function emit(i, kind){
-    const t = tiles[i]; if (!t || !PART[kind] || !OPT.parts) return;
+    const t = tiles[i]; if (!t || !PART[kind]) return;
     const r = t.getBoundingClientRect();
-    spawnCp(kind, r.left + r.width / 2, r.top + r.height / 2, OPT.parts === 1 ? 5 : 11);
+    spawnCp(kind, r.left + r.width / 2, r.top + r.height / 2, Math.max(3, Math.round(11 * Q().cps)));
   }
   function burst(kind, n){
-    if (!OPT.parts) return;
-    for (let k = 0; k < 3; k++) spawnCp(kind, W * (.2 + .3 * k), H * (.25 + Math.random() * .2), Math.round((n || 10) * (OPT.parts === 1 ? .5 : 1)), 260);
+    for (let k = 0; k < 3; k++) spawnCp(kind, W * (.2 + .3 * k), H * (.25 + Math.random() * .2), Math.max(2, Math.round((n || 10) * Q().cps)), 260);
   }
   function drawCps(dt){
     for (let k = cps.length - 1; k >= 0; k--){
@@ -2232,13 +2517,33 @@ const BG = (() => {
     }
     ctxT.globalAlpha = 1;
   }
+  // efectos de fondo de la tienda ("fondo al tocar"), del color del animal tocado
+  const tfxs = [];
+  function tapFx(i, kind){
+    const t = tiles[i]; if (!t || !TAPFX[kind]) return;
+    const r = t.getBoundingClientRect();
+    tfxs.push(makeTapFx(kind, r.left + r.width / 2, r.top + r.height / 2, hex(ANIMALS[i].c), W, H));
+    if (tfxs.length > 6) tfxs.shift();
+  }
   const veilSet = {};
   const setVeil = (k, v) => { if (veilSet[k] !== v){ veilSet[k] = v; k[0] === '-' ? veil.style.setProperty(k, v) : veil.style[k] = v; } };
-  let prevBp = 0;
+  let prevBp = 0, slowT = 0, slowN = 0, lastHeat = 0;
   function frame(now){
     requestAnimationFrame(frame);
-    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    if (curQ !== OPT.gfx){ resize(); sizeTop(); }
+    const q = Q();
+    if (q.fps && now - last < 1000 / q.fps - 3) return;        // Bajo: 30 fps
+    const rawDt = (now - last) / 1000;
+    const dt = Math.min(.05, rawDt); last = now;
     const on = !!(V && V.phase === 'game' && $('#game').classList.contains('active'));
+    // si va lento varios segundos seguidos, bajar la calidad un escalón (se puede desactivar en opciones)
+    if (on && OPT.gfxAuto && OPT.gfx > 0 && !document.hidden){
+      if (rawDt > .04 && rawDt < .5) slowN++;
+      if (now - slowT > 5000){
+        if (slowT && slowN > 90){ OPT.gfx--; saveOpts(); applyOpts(); toast('🐢 Iba lento: bajé la calidad gráfica a ' + ['Bajo', 'Medio', 'Alto'][OPT.gfx] + ' (cámbiala en ⚙️)'); }
+        slowT = now; slowN = 0;
+      }
+    } else slowT = 0;
     cv.classList.toggle('on', on);
     veil.classList.toggle('on', on);
     if (!on){
@@ -2251,7 +2556,7 @@ const BG = (() => {
     ctx.clearRect(0, 0, W, H);
 
     // 0) el ambiente se calienta (más rápido en dificultades altas) y late con la música
-    const heat = Math.min(1, hp + (last10 ? .15 : 0) + turn * .15);
+    const heat = lastHeat = Math.min(1, (V.heatMin || 0) + hp + (last10 ? .15 : 0) + turn * .15);
     const bp = beatPulse() * Math.min(1, heat * 1.6);
     if (heat > .02){
       const k = 1 + .45 * bp;
@@ -2259,11 +2564,10 @@ const BG = (() => {
       hg.addColorStop(0, `rgba(150,20,30,${Math.min(1, .14 * heat * k)})`); hg.addColorStop(1, `rgba(205,25,35,${Math.min(1, .48 * heat * k)})`);
       ctx.fillStyle = hg; ctx.fillRect(0, 0, W, H);
     }
-    if (bp > .6 && prevBp <= .6) moteAcc += heat * 6;          // chispazo de brasas en cada golpe
+    if (bp > .6 && prevBp <= .6) moteAcc += heat * 6 * q.motes;          // chispazo de brasas en cada golpe
     prevBp = bp;
     applyHeat(heat, last10, turn, now, bp);
     drawTop(heat, last10, dt, now);
-    if (!OPT.bgfx) return;                                   // opciones: sin fondo animado
 
     // 1) el fondo toma el color del último animal tocado
     for (let k = 0; k < 3; k++) tint[k] += (tintTo[k] - tint[k]) * Math.min(1, dt * 3);
@@ -2281,12 +2585,14 @@ const BG = (() => {
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g; ctx.fillRect(0, H - fogH, W, fogH);
 
+    if (q.smoke){
     setVeil('height', (8 + 30 * p + 6 * turn).toFixed(0) + '%');           // en escalones: no repintar cada cuadro
     setVeil('opacity', Math.min(.75, .12 + .55 * p + .2 * turn).toFixed(2));
     setVeil('--hot', hot.toFixed(2));
+    }
 
     // 3) humo: más partículas, más rápido y más alto con la presión
-    const rate = (calm ? .4 : 1) * (5 + 42 * p + 25 * turn) * (W / 900 + .4);
+    const rate = (calm ? .4 : 1) * q.smoke * (5 + 42 * p + 25 * turn) * (W / 900 + .4);
     spawnAcc += rate * dt;
     while (spawnAcc > 1 && smoke.length < 140){
       spawnAcc--;
@@ -2306,8 +2612,8 @@ const BG = (() => {
     ctx.globalAlpha = 1;
 
     // 4) últimos 10 segundos: brasas + latido rojo en los bordes
-    if (last10){
-      emberAcc += (calm ? 6 : 22) * dt;
+    if (last10 && q.smoke){
+      emberAcc += (calm ? 6 : 22) * q.smoke * dt;
       while (emberAcc > 1){ emberAcc--; embers.push({x:Math.random() * W, y:H + 5, vy:-(90 + Math.random() * 140), vx:(Math.random() - .5) * 40, t:0, life:1.2 + Math.random() * 1.4, s:1.5 + Math.random() * 2.5}); }
     }
     for (let k = embers.length - 1; k >= 0; k--){
@@ -2326,7 +2632,9 @@ const BG = (() => {
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
     }
 
-    // 5) ondas y chispas de cada toque
+    // 5) efectos de fondo comprados, luego ondas y chispas de cada toque
+    for (let k = tfxs.length - 1; k >= 0; k--){ const e = tfxs[k]; e.t += dt; if (e.t > e.life) tfxs.splice(k, 1); else drawTapFx(ctx, e, W, H); }
+    ctx.globalAlpha = 1;
     for (let k = rings.length - 1; k >= 0; k--){
       const r = rings[k]; r.t += dt;
       if (r.t > r.life){ rings.splice(k, 1); continue; }
@@ -2344,12 +2652,16 @@ const BG = (() => {
     ctx.globalAlpha = 1;
   }
   requestAnimationFrame(frame);
-  return {tap, emit, burst};
+  return {tap, emit, burst, tapFx, heatRGB: () => heatColor(lastHeat), heat: () => lastHeat};
 })();
 function flash(i, cls, ms=260){
   const t = tiles[i]; if (!t) return;
   if (cls === 'flash' || cls === 'bad') BG.tap(i, cls === 'bad');
-  if (cls === 'flash' && V){ const tp = V.players.find(p => p.id === V.turn); if (tp && tp.cos && tp.cos.parts) BG.emit(i, tp.cos.parts); }
+  if (cls === 'flash' && V){
+    const tp = V.players.find(p => p.id === V.turn);
+    if (tp && tp.cos && tp.cos.parts) BG.emit(i, tp.cos.parts);
+    if (tp && tp.cos && tp.cos.tapbg) BG.tapFx(i, tp.cos.tapbg);
+  }
   t.classList.remove(cls); void t.offsetWidth; t.classList.add(cls);
   setTimeout(() => t.classList.remove(cls), ms);
 }
@@ -2450,9 +2762,18 @@ function onFx(fx){
   } else if (fx.kind === 'fail'){
     allSustainOff(); Object.keys(myHolds).forEach(k => delete myHolds[k]);
     crowdAww(); buzz();
-    const who = fx.id === myId ? 'Fallaste' : `${fx.name} falló`;
-    toast(`😩 ${who} (${fx.reason}) · −${Math.abs(fx.pts)} puntos`, 'bad', 2000);
+    if (fx.elim){
+      toast(fx.id === myId ? `☠️ ¡Quedaste eliminado! (${fx.reason})` : `☠️ ${fx.name} quedó eliminado (${fx.reason}) · quedan ${fx.left}`, 'bad', 2400);
+      if (fx.id === myId) setTimeout(() => toast('👀 Ahora estás mirando. Puedes salir con 🚪 cuando quieras.', '', 3000), 1200);
+    } else {
+      const who = fx.id === myId ? 'Fallaste' : `${fx.name} falló`;
+      toast(`😩 ${who} (${fx.reason}) · −${Math.abs(fx.pts)} puntos`, 'bad', 2000);
+    }
     if (fx.chain >= 2) setTimeout(() => toast(`La cadena de ${fx.chain} se rompió. ¡Empieza una nueva!`, '', 1500), 700);
+  } else if (fx.kind === 'overtime'){
+    overtimeFx(fx.names || []);
+  } else if (fx.kind === 'afk'){
+    toast(fx.id === myId ? '💤 Pasaste a mirar: 2 rondas sin tocar nada' : `💤 ${fx.name} fue sacado por inactividad`, 'bad', 2400);
   } else if (fx.kind === 'left'){
     toast(`👋 ${fx.name} se desconectó`, 'bad', 1800);
   } else if (fx.kind === 'unlock'){
@@ -2465,7 +2786,10 @@ function onFx(fx){
   } else if (fx.kind === 'lobbymsg'){
     if (V && V.phase === 'lobby') lobbyNote(fx.txt);
   } else if (fx.kind === 'results'){
-    allSustainOff(); endCinematic(() => showResults(fx));
+    allSustainOff();
+    const tm = fx.teams && fx.teams[0];
+    endCinematic(() => showResults(fx), fx.type === 'elim' && fx.results[0] && fx.results[0].place === 1 && !fx.overtime ? `¡${fx.results[0].name} es el último en pie!`
+      : fx.overtime ? '¡Terminó el tiempo extra!' : '¡Se acabó el tiempo!');
   } else if (fx.kind === 'joined'){
     toast(`🙌 ${fx.name} se unió a la partida`, 'good', 1800);
   } else if (fx.kind === 'start'){
@@ -2483,7 +2807,11 @@ function renderGame(prev){
   const myTurn = V.phase === 'game' && V.turn === myId && !V.busy;
   $('#grid').classList.toggle('waiting', !myTurn);
   $('#turnBox').classList.toggle('mine', myTurn);
-  $('#infoLen').textContent = `${diffOf(V).icon} ${V.mode === 'sync' ? '🥁 ' : ''}Cadena: ${V.seqLen}`;
+  const ty = TYPES[typeOf(V)];
+  $('#infoLen').textContent = `${diffOf(V).icon} ${ty.icon} ${V.mode === 'sync' ? '🥁 ' : ''}Cadena: ${V.seqLen}`;
+  const spect = V.phase === 'game' && me && !me.alive;
+  document.body.classList.toggle('spectating', !!spect);
+  $('#spectBar').textContent = spect ? (me.out ? '☠️ Eliminado · estás mirando la partida (sal con 🚪 cuando quieras)' : '👀 Estás mirando la partida') : '';
   let txt = '', sub = '';
   if (V.phase === 'game'){
     if (V.turn === myId){
@@ -2500,22 +2828,55 @@ function renderGame(prev){
     }
   }
   $('#turnTxt').textContent = txt; $('#turnSub').textContent = sub;
-  $('#strip').innerHTML = V.players.map(p =>
-    `<span class="chip ${p.id === V.turn ? 'turn' : ''} ${p.alive ? '' : 'dead'}">${esc(p.name)}${p.id === myId ? ' (tú)' : ''} <b>${p.score || 0}</b></span>`).join('');
+  const chip = p => `<span class="chip ${p.id === V.turn ? 'turn' : ''} ${p.alive ? '' : 'dead'} ${p.team ? 'tm' + p.team : ''}">${esc(p.name)}${p.id === myId ? ' (tú)' : ''} <b>${p.score || 0}</b></span>`;
+  const shown = V.players.filter(p => p.connected !== false || p.score || p.hits);
+  if (typeOf(V) === 'teams' && V.phase === 'game'){
+    $('#strip').innerHTML = ['A', 'B'].map(t => {
+      const ps = shown.filter(p => p.team === t), tot = ps.reduce((a, p) => a + (p.score || 0), 0);
+      return `<span class="teamTag tm${t}">${TEAMS[t].n} <b>${tot}</b></span>` + ps.map(chip).join('');
+    }).join('');
+  } else $('#strip').innerHTML = shown.map(chip).join('');
+  // textura de teclas de quien tiene el turno (todos la ven); cada animal conserva su color
+  const tex = V.phase === 'game' && turnP && turnP.cos && turnP.cos.tex || '';
+  tiles.forEach(t => { if ((t.dataset.tex || '') !== tex){ if (tex) t.dataset.tex = tex; else delete t.dataset.tex; } });
+  // aviso de tiempo extra: quiénes faltan
+  $('#otBar').textContent = V.overtime ? '⏰ TIEMPO EXTRA · terminan su turno los que faltaban' : '';
+}
+// ¡TIEMPO EXTRA!: letrero grande + sonido de alarma corta
+function overtimeFx(names){
+  const el = document.createElement('div'); el.className = 'otBig';
+  el.innerHTML = `<b>¡TIEMPO EXTRA!</b><small>${names.length ? 'Faltan: ' + names.map(esc).join(', ') : ''}</small>`;
+  document.body.appendChild(el); setTimeout(() => el.remove(), 2600);
+  try{
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const c = actx, t = c.currentTime + .02;
+    [0, .18, .36].forEach((d, k) => {
+      const o = c.createOscillator(), g = c.createGain(); o.type = 'square'; o.frequency.value = k === 2 ? 1046 : 784;
+      g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(.09, t + d + .01); g.gain.exponentialRampToValueAtTime(.001, t + d + .16);
+      o.connect(g).connect(c.destination); o.start(t + d); o.stop(t + d + .18);
+    });
+    drumNoise(c, t + .36, c.destination, 'highpass', 4000, .9, .12);
+  }catch(e){}
+  try{ navigator.vibrate && navigator.vibrate([60, 60, 120]); }catch(e){}
 }
 const MEDALS = ['🥇', '🥈', '🥉'];
 function showResults(fx){
   const rs = fx.results, firsts = rs.filter(r => r.place === 1), mine = rs.find(r => r.id === myId);
-  const tie = firsts.length > 1, won = !tie && firsts[0] && firsts[0].id === myId;
-  const iWon = firsts.some(r => r.id === myId);
+  const teams = fx.type === 'teams' && fx.teams;
+  const tie = teams ? teams[0].place === teams[1].place : firsts.length > 1, won = !tie && firsts[0] && firsts[0].id === myId;
+  const iWon = teams ? !!(mine && mine.place === 1) : firsts.some(r => r.id === myId);
   try{ if (window.acctRecord) window.acctRecord(mine, iWon); }catch(e){}
-  $('#winIcon').textContent = iWon ? '🏆' : mine && mine.place <= 3 ? MEDALS[mine.place - 1] : '🎮';
-  $('#winTxt').textContent = tie ? (iWon ? '¡Empate en el primer lugar!' : `¡Empate entre ${firsts.map(r => r.name).join(' y ')}!`)
+  $('#winIcon').textContent = iWon ? '🏆' : teams ? '🤝' : mine && mine.place <= 3 ? MEDALS[mine.place - 1] : '🎮';
+  $('#winTxt').textContent = teams
+    ? (tie ? '¡Empate entre los equipos!' : `¡Ganó el equipo ${teams[0].n}!` + (iWon ? ' 🎉' : ''))
+    : tie ? (iWon ? '¡Empate en el primer lugar!' : `¡Empate entre ${firsts.map(r => r.name).join(' y ')}!`)
     : won ? '¡Ganaste!' : firsts[0] ? `¡Ganó ${firsts[0].name}!` : 'Fin de la partida';
-  $('#winSub').textContent = `Partida de ${fx.mins} min` + (mine && !iWon ? ` · Quedaste en ${mine.place}.º lugar` : '');
-  $('#results tbody').innerHTML = rs.map(r => `<tr class="${r.id === myId ? 'me' : ''}">
-    <td>${MEDALS[r.place - 1] || r.place + '.º'}</td>
-    <td>${esc(r.name)}${r.id === myId ? ' (tú)' : ''}${r.left ? ' 👋' : ''}<small>cadena más larga: ${r.best}</small></td>
+  const ty = TYPES[fx.type] || TYPES.classic;
+  $('#winSub').textContent = `${ty.icon} ${ty.n} · ${fx.mins} min` + (fx.overtime ? ' + tiempo extra' : '')
+    + (teams ? ` · ${teams.map(t => `${t.n} ${t.score}`).join(' – ')}` : mine && !iWon ? ` · Quedaste en ${mine.place}.º lugar` : '');
+  $('#results tbody').innerHTML = rs.map(r => `<tr class="${r.id === myId ? 'me' : ''} ${r.team ? 'tm' + r.team : ''}">
+    <td>${teams ? (r.place === 1 ? '🏆' : '') : MEDALS[r.place - 1] || r.place + '.º'}</td>
+    <td>${r.team ? `<i class="tdot tm${r.team}"></i>` : ''}${esc(r.name)}${r.id === myId ? ' (tú)' : ''}${r.left ? ' 👋' : ''}${r.out ? ' ☠️' : ''}<small>cadena más larga: ${r.best}</small></td>
     <td>${r.score}</td>
     <td>✅ ${r.hits}<small>❌ ${r.fails} fallo${r.fails === 1 ? '' : 's'}</small></td></tr>`).join('');
   const won_ = iWon;
@@ -2527,9 +2888,10 @@ function showResults(fx){
   const f = $('#timerFill');
   if (V && V.phase === 'game' && V.timerMs > 0 && !V.busy){
     const r = Math.max(0, Math.min(1, (localDeadline - performance.now()) / localTotal));
-    f.style.width = (r * 100) + '%';
-    f.style.background = r > .5 ? '#4ade80' : r > .25 ? '#ffd166' : '#e63946';
-  } else f.style.width = '0%';
+    f.style.transform = `scaleX(${r.toFixed(3)})`;               // transform: no recalcula el diseño (más fluido en celulares)
+    const col = r > .5 ? '#4ade80' : r > .25 ? '#ffd166' : '#e63946';
+    if (f.dataset.c !== col){ f.dataset.c = col; f.style.background = col; }
+  } else if (f.style.transform !== 'scaleX(0)') f.style.transform = 'scaleX(0)';
   // reloj de la partida + la música acelera (según la dificultad) y suma capas de presión
   const clock = $('#infoSpeed'), bar = $('#lastBar');
   if (V && V.phase === 'game'){
@@ -2539,18 +2901,22 @@ function showResults(fx){
       const final = s <= 10 && s > 0;
       if (final){
         if (clock.dataset.n !== String(s)){                    // cambió el número: pulso + sonido
-          clock.dataset.n = s; clock.textContent = s;
+          clock.dataset.n = s; clock.dataset.tx = ""; clock.textContent = s;
           clock.classList.remove('tickPop'); void clock.offsetWidth; clock.classList.add('tickPop');
           countTick(s);
         }
-      } else { clock.dataset.n = ''; clock.textContent = `⏱ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
+      } else { clock.dataset.n = ''; const tx = `⏱ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (clock.dataset.tx !== tx){ clock.dataset.tx = tx; clock.textContent = tx; } }
       clock.classList.toggle('final', final);
       clock.classList.toggle('hurry', false);
       bar.classList.toggle('on', final);
       if (final) bar.style.transform = `scaleX(${left / 10000})`;
-      music.speed = 1 + diffOf(V).music * prog;
-      music.press = prog; music.last = left / 1000;
-    } else { clock.dataset.n = ''; clock.textContent = `⏱ ${V.mins}:00`; clock.classList.remove('hurry', 'final'); bar.classList.remove('on'); music.press = 0; music.last = 0; }
+      music.speed = V.type === 'sudden' ? 1 + diffOf(V).music * Math.max(.85, prog) : 1 + diffOf(V).music * prog;
+      music.press = V.type === 'sudden' ? Math.max(.85, prog) : prog; music.last = left / 1000;
+    } else if (V.overtime){                                     // tiempo extra: reloj en 0, todo al máximo
+      clock.dataset.n = ''; const tx = '⏱ ¡EXTRA!'; if (clock.dataset.tx !== tx){ clock.dataset.tx = tx; clock.textContent = tx; }
+      clock.classList.add('final'); bar.classList.remove('on');
+      music.speed = 1 + diffOf(V).music; music.press = 1; music.last = 5;
+    } else { clock.dataset.n = ''; const tx = `⏱ ${V.mins}:00`; if (clock.dataset.tx !== tx){ clock.dataset.tx = tx; clock.textContent = tx; } clock.classList.remove('hurry', 'final'); bar.classList.remove('on'); music.press = V.type === 'sudden' ? .85 : 0; music.last = 0; }
     if (!tick.d || now - tick.d > 250){ tick.d = now; updateDrone(); }
   } else bar.classList.remove('on');
   requestAnimationFrame(tick);
@@ -2583,7 +2949,7 @@ $('#btnCreate').onclick = () => { beep(523, .05); createRoom(); };
 $('#btnJoin').onclick = () => { beep(523, .05); joinRoom(); };
 $('#joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') joinRoom(); });
 $('#joinCode').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); });
-$('#btnReady').onclick = () => { const me = V && V.players.find(p => p.id === myId); act({t:'ready', v: !(me && me.ready)}); };
+
 $('#btnStart').onclick = () => act({t:'start'});
 $('#beatPrev').onclick = () => { if (music.on) musicStop(); else musicStart(V ? V.beat || 0 : 0, 0, 4); updateMusicBtns(); };
 $('#muteBtn').onclick = () => setMuted(!musicMuted);
@@ -2622,7 +2988,8 @@ function paintKeys(){
 }
 function applyOpts(){
   const b = document.body.classList;
-  b.toggle('nokeys', !OPT.showKeys); b.toggle('noglow', !OPT.glow); b.toggle('nobg', !OPT.bgfx);
+  b.toggle('nokeys', !OPT.showKeys);
+  [0, 1, 2].forEach(q => b.toggle('gq' + q, OPT.gfx === q));
   b.toggle('notes-top', OPT.notes === 'top'); b.toggle('notes-off', OPT.notes === 'off');
   paintKeys();
 }
@@ -2631,18 +2998,16 @@ function renderOpts(){
   $('#keyList').innerHTML = ANIMALS.map((a, i) =>
     `<button data-i="${i}" class="${keyWait === i ? 'wait' : ''}">${a.e}<b>${keyWait === i ? '…' : esc(keyName(OPT.keys[i]))}</b></button>`).join('');
   $('#keyList').querySelectorAll('button').forEach(b => b.onclick = () => { keyWait = keyWait === +b.dataset.i ? -1 : +b.dataset.i; renderOpts(); });
-  $('#oShowKeys').checked = OPT.showKeys; $('#oShake').checked = OPT.shake; $('#oGlow').checked = OPT.glow; $('#oBg').checked = OPT.bgfx;
-  $('#oParts').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.v === OPT.parts));
+  $('#oShowKeys').checked = OPT.showKeys; $('#oGfxAuto').checked = OPT.gfxAuto;
+  $('#oGfx').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.v === OPT.gfx));
   $('#oNotes').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === OPT.notes));
 }
 function openOpts(){ keyWait = -1; renderOpts(); $('#optOv').classList.add('show'); }
 function closeOpts(){ keyWait = -1; $('#optOv').classList.remove('show'); }
 const optSet = (k, v) => { OPT[k] = v; saveOpts(); applyOpts(); renderOpts(); };
 $('#oShowKeys').onchange = e => optSet('showKeys', e.target.checked);
-$('#oShake').onchange = e => optSet('shake', e.target.checked);
-$('#oGlow').onchange = e => optSet('glow', e.target.checked);
-$('#oBg').onchange = e => optSet('bgfx', e.target.checked);
-$('#oParts').querySelectorAll('button').forEach(b => b.onclick = () => optSet('parts', +b.dataset.v));
+$('#oGfxAuto').onchange = e => optSet('gfxAuto', e.target.checked);
+$('#oGfx').querySelectorAll('button').forEach(b => b.onclick = () => optSet('gfx', +b.dataset.v));
 $('#oNotes').querySelectorAll('button').forEach(b => b.onclick = () => optSet('notes', b.dataset.v));
 $('#keysReset').onclick = () => optSet('keys', DEF_KEYS.slice());
 $('#optClose').onclick = closeOpts;
@@ -2747,7 +3112,6 @@ window.setCosmetics = (owned, equip, logged) => {
   applyMyCos();
 };
 function applyMyCos(){
-  document.body.dataset.bg = myCos().bg || '';
   if ((isHost && S) || (conn && conn.open)) act({t:'cos', v:myCos()});
   if ($('#shopOv').classList.contains('show')) renderShop();
 }
@@ -2762,7 +3126,10 @@ function renderShop(){
   $('#shopTabs').querySelectorAll('button').forEach(b => b.onclick = () => { shopTab = +b.dataset.i; renderShop(); });
   $('#shopDesc').textContent = cat.d;
   const cur = COS.equip[cat.slot] || '';
-  const prev = it => cat.slot === 'bg' ? `<div class="prev" data-bg="${it.id || ''}" style="${it.id ? '' : 'background:radial-gradient(circle at 50% 0%,#3d2f85,#16112f 70%)'}"><span class="bgw"><i class="bgl"></i></span></div>`
+  const prev = it => cat.slot === 'tex'
+      ? `<div class="prev">${[2, 0, 8].map(a => `<span class="tile" style="--c:${ANIMALS[a].c}" ${it.id ? `data-tex="${it.id}"` : ''}><span class="e">${ANIMALS[a].e}</span></span>`).join('')}</div>`
+    : cat.slot === 'tapbg'
+      ? `<div class="prev cvPrev" ${it.id ? `data-tryg="${it.id}" title="Probar"` : ''}><canvas width="200" height="80"></canvas>${it.id ? '<small>▶ Probar</small>' : ''}</div>`
     : `<div class="prev" ${cat.slot === 'fx' && it.id ? `data-try="${it.id}" title="Probar"` : ''}>${it.e}</div>`;
   const list = [{id:'', n:'Normal', e:'⬜', price:0}].concat(cat.items);
   $('#shopGrid').innerHTML = list.map(it => {
@@ -2778,6 +3145,7 @@ function renderShop(){
     saveCos(); toast('¡Conseguido y equipado!', 'good');
   });
   $('#shopGrid').querySelectorAll('[data-try]').forEach(b => b.onclick = () => turnFx({players:[{id:'x', cos:{fx:b.dataset.try}}], turn:'x'}));
+  $('#shopGrid').querySelectorAll('[data-tryg]').forEach((b, k) => { b.onclick = () => previewTapFx(b.querySelector('canvas'), b.dataset.tryg); setTimeout(() => previewTapFx(b.querySelector('canvas'), b.dataset.tryg), 200 + k * 180); });
   $('#shopGrid').querySelectorAll('[data-eq]').forEach(b => b.onclick = () => {
     const id = b.dataset.eq; if (id) COS.equip[cat.slot] = id; else delete COS.equip[cat.slot]; saveCos();
   });
