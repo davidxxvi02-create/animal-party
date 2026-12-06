@@ -18,6 +18,7 @@ input{font:inherit}
 #bgfx.on{opacity:1}
 #fxTop{position:fixed;inset:0;width:100%;height:100%;z-index:8;pointer-events:none}
 #chillBtn{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));z-index:9;width:40px;height:40px;border:none;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;font-size:18px;cursor:pointer;backdrop-filter:blur(4px)}
+body.ingame #grid .tile,body.ingame #turnBox,body.ingame #top>*,body.ingame #strip .chip,body.ingame #timer{will-change:transform}
 #acctBar{display:flex;justify-content:center;margin:-8px 0 14px}
 .acctBtn{border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:7px 14px;background:rgba(255,255,255,.08);color:#fff;font-size:14px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .acctBtn b{color:#ffd166}
@@ -742,6 +743,7 @@ function musicTick(){
   while (music.next < actx.currentTime + .15){
     if (music.stopAt && music.next >= music.stopAt){ musicStop(); return; }
     musicStep(B, music.step, music.next);
+    if (music.step % 4 === 0){ (music.beats = music.beats || []).push([music.next, music.step % 16 === 0]); if (music.beats.length > 12) music.beats.shift(); }
     music.next += spb; music.step = (music.step + 1) % 64;
   }
 }
@@ -753,7 +755,7 @@ function musicStart(beat, when, bars){
     music.out = actx.createGain(); music.out.gain.value = musicMuted ? 0 : .3;
     music.out.connect(actx.destination);
     chillStop(true);
-    music.on = true; music.beat = beat; music.step = 0; music.speed = 1;
+    music.on = true; music.beat = beat; music.step = 0; music.speed = 1; music.beats = [];
     music.next = Math.max(when || 0, actx.currentTime + .05);
     music.stopAt = bars ? music.next + bars * 16 * 60 / BEATS[beat].bpm / 4 : 0;
     music.timer = setInterval(musicTick, 25); musicTick();
@@ -1864,13 +1866,25 @@ const BG = (() => {
   function pressure(){
     if (!V || V.phase !== 'game' || !localEnd) return {p:0, last10:false, turn:0};
     const left = Math.max(0, localEnd - performance.now());
-    const prog = Math.min(1, 1 - left / localTotalGame);
+    const prog = Math.max(0, Math.min(1, 1 - left / localTotalGame)) || 0;
     let turn = 0;
     if (V.timerMs > 0 && !V.busy){
       const r = Math.max(0, Math.min(1, (localDeadline - performance.now()) / localTotal));
       turn = r < .4 ? 1 - r / .4 : 0;                       // 0 → 1 cuando se le acaba el turno a alguien
     }
-    return {p: Math.pow(prog, 1.35), last10: left <= 10000 && left > 0, turn};
+    // la temperatura sube más rápido en las dificultades altas (igual que la música, que acelera más)
+    const ex = HEAT_EXP[V.diff != null ? V.diff : 1] || 1.3;
+    return {p: Math.pow(prog, 1.35), hp: Math.pow(prog, ex), last10: left <= 10000 && left > 0, turn};
+  }
+  const HEAT_EXP = [1.8, 1.3, .9, .6];                        // Fácil · Normal · Difícil · Extremo
+  // pulso al ritmo de la música: 1 justo en cada tiempo (más fuerte al inicio del compás) y cae rápido
+  function beatPulse(){
+    const B = music.beats;
+    if (!music.on || !actx || !B || !B.length) return 0;
+    const t = actx.currentTime - (actx.outputLatency || 0);
+    while (B.length > 1 && B[1][0] <= t) B.shift();
+    const d = t - B[0][0];
+    return d < 0 ? 0 : Math.exp(-d * 9) * (B[0][1] ? 1 : .7);
   }
 
   // ---- calor: contornos brillantes que suben de temperatura + vibración de todo lo que hay en pantalla ----
@@ -1884,22 +1898,36 @@ const BG = (() => {
     return HEAT[HEAT.length - 1][1];
   };
   const JIT = '#grid .tile, #turnBox, #top > *, #strip .chip, #timer';
-  let jitT = 0;
-  function applyHeat(h, p, last10, turn, now){
-    rootS.setProperty('--heatC', `rgba(${heatColor(h).join(',')},${(.3 + .7 * h).toFixed(2)})`);
-    rootS.setProperty('--heatG', (3 + 30 * h).toFixed(1) + 'px');
-    rootS.setProperty('--heatW', (1 + 2.5 * h).toFixed(1) + 'px');
-    const amp = calm ? 0 : Math.max(0, (p - .3) / .7) * 2.2 + (last10 ? 1.4 : 0) + turn * 1;
+  let jitT = 0, jitEls = [], jitListT = 0, heatLvl = -1, still = true;
+  function applyHeat(h, last10, turn, now, pulse){
+    // contornos: solo se tocan las variables cuando cambia el nivel (25 escalones), no en cada cuadro:
+    // cambiarlas a 60 fps obligaba a repintar todas las sombras de la página → lag
+    const lvl = Math.round(h * 25);
+    if (lvl !== heatLvl){
+      heatLvl = lvl; const q = lvl / 25;
+      rootS.setProperty('--heatC', `rgba(${heatColor(q).join(',')},${(.3 + .7 * q).toFixed(2)})`);
+      rootS.setProperty('--heatG', (3 + 30 * q).toFixed(1) + 'px');
+      rootS.setProperty('--heatW', (1 + 2.5 * q).toFixed(1) + 'px');
+    }
+    // vibración: golpea con cada tiempo de la música y se calma entre tiempos
+    const base = calm ? 0 : Math.max(0, (h - .25) / .75) * 2.2 + (last10 ? 1.4 : 0) + turn;
+    const amp = base * (.3 + .9 * pulse);
     if (now - jitT < 33) return; jitT = now;
-    document.querySelectorAll(JIT).forEach(el => {
-      if (amp < .05){ if (el.style.translate) el.style.translate = el.style.rotate = ''; return; }
+    if (now - jitListT > 500){ jitListT = now; jitEls = [...document.querySelectorAll(JIT)]; }
+    if (amp < .08){
+      if (!still){ still = true; jitEls.forEach(el => { el.style.translate = el.style.rotate = ''; }); }
+      return;
+    }
+    still = false;
+    for (const el of jitEls){
       const r = () => ((Math.random() * 2 - 1) * amp).toFixed(2);
       el.style.translate = `${r()}px ${r()}px`;
-      if (el.classList.contains('tile')) el.style.rotate = (Math.random() * 2 - 1) * amp * .22 + 'deg';
-    });
+      if (el.classList.contains('tile')) el.style.rotate = ((Math.random() * 2 - 1) * amp * .22).toFixed(2) + 'deg';
+    }
   }
   function coolDown(){
     ['--heatC', '--heatG', '--heatW'].forEach(v => rootS.removeProperty(v));
+    heatLvl = -1; still = true;
     document.querySelectorAll(JIT).forEach(el => { el.style.translate = el.style.rotate = ''; });
   }
   // ---- capa de partículas POR ENCIMA de la pantalla: ceniza y brasas que flotan sobre todo ----
@@ -1907,30 +1935,40 @@ const BG = (() => {
   const ctxT = cvT.getContext('2d');
   const sizeTop = () => { cvT.width = Math.round(W * dpr); cvT.height = Math.round(H * dpr); ctxT.setTransform(dpr, 0, 0, dpr, 0, 0); };
   sizeTop(); addEventListener('resize', sizeTop);
-  const motes = []; let moteAcc = 0;
+  const motes = []; let moteAcc = 0, topDirty = false;
+  // brasa y ceniza pre-dibujadas: drawImage es muchísimo más barato que shadowBlur por partícula
+  const dot = (core, halo) => {
+    const s = document.createElement('canvas'); s.width = s.height = 32;
+    const g = s.getContext('2d'), gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+    gr.addColorStop(0, core); gr.addColorStop(.22, core); gr.addColorStop(.45, halo); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return s;
+  };
+  const emberSpr = dot('#fff1c9', 'rgba(255,107,43,.45)'), ashSpr = dot('#e4ddf0', 'rgba(217,210,233,.15)');
   function drawTop(heat, last10, dt, now){
+    if (!motes.length && heat < .05){ if (topDirty){ ctxT.clearRect(0, 0, W, H); topDirty = false; } return; }
+    topDirty = true;
     ctxT.clearRect(0, 0, W, H);
-    moteAcc += (calm ? .3 : 1) * (heat * heat * 34 + (last10 ? 16 : 0)) * (W / 900 + .4) * dt;
-    while (moteAcc > 1 && motes.length < 120){
+    moteAcc += (calm ? .3 : 1) * (heat * heat * 30 + (last10 ? 14 : 0)) * (W / 900 + .4) * dt;
+    while (moteAcc > 1 && motes.length < 90){
       moteAcc--;
       const ember = Math.random() < .25 + .45 * heat;
       motes.push({x:Math.random() * W, y:H + 10, vx:(Math.random() - .5) * 30, vy:-(40 + Math.random() * 90) * (.6 + heat),
         s: ember ? 1.2 + Math.random() * 2.2 : 1 + Math.random() * 2.8, t:0, life:2.5 + Math.random() * 3, ember, ph:Math.random() * 6.3});
     }
-    if (moteAcc > 1) moteAcc = 1;
+    if (!(moteAcc < 1)) moteAcc = isFinite(moteAcc) ? 1 : 0;
     for (let k = motes.length - 1; k >= 0; k--){
       const m = motes[k]; m.t += dt;
       if (m.t > m.life || m.y < -10){ motes.splice(k, 1); continue; }
       m.x += (m.vx + Math.sin(m.t * 2 + m.ph) * 25) * dt; m.y += m.vy * dt;
-      const a = Math.sin(Math.PI * m.t / m.life);
-      if (m.ember){
-        ctxT.globalAlpha = a * (.55 + .45 * Math.sin(now / 90 + m.ph));
-        ctxT.fillStyle = '#ffb347'; ctxT.shadowColor = '#ff6b2b'; ctxT.shadowBlur = 8;
-      } else { ctxT.globalAlpha = a * .35; ctxT.fillStyle = '#d9d2e9'; ctxT.shadowBlur = 0; }
-      ctxT.beginPath(); ctxT.arc(m.x, m.y, m.s, 0, 6.283); ctxT.fill();
+      const a = Math.sin(Math.PI * m.t / m.life), r = m.s * (m.ember ? 4.5 : 2.5);
+      ctxT.globalAlpha = m.ember ? a * (.55 + .45 * Math.sin(now / 90 + m.ph)) : a * .4;
+      ctxT.drawImage(m.ember ? emberSpr : ashSpr, m.x - r, m.y - r, r * 2, r * 2);
     }
-    ctxT.globalAlpha = 1; ctxT.shadowBlur = 0;
+    ctxT.globalAlpha = 1;
   }
+  const veilSet = {};
+  const setVeil = (k, v) => { if (veilSet[k] !== v){ veilSet[k] = v; k[0] === '-' ? veil.style.setProperty(k, v) : veil.style[k] = v; } };
+  let prevBp = 0;
   function frame(now){
     requestAnimationFrame(frame);
     const dt = Math.min(.05, (now - last) / 1000); last = now;
@@ -1943,17 +1981,21 @@ const BG = (() => {
       wasOn = false; return;
     }
     wasOn = true;
-    const {p, last10, turn} = pressure();
+    const {p, hp, last10, turn} = pressure();
     ctx.clearRect(0, 0, W, H);
 
-    // 0) el ambiente se calienta: el fondo se pone cada vez más rojo
-    const heat = Math.min(1, p + (last10 ? .15 : 0) + turn * .15);
+    // 0) el ambiente se calienta (más rápido en dificultades altas) y late con la música
+    const heat = Math.min(1, hp + (last10 ? .15 : 0) + turn * .15);
+    const bp = beatPulse() * Math.min(1, heat * 1.6);
     if (heat > .02){
+      const k = 1 + .45 * bp;
       const hg = ctx.createRadialGradient(W / 2, H * .55, Math.min(W, H) * .1, W / 2, H * .55, Math.max(W, H) * .85);
-      hg.addColorStop(0, `rgba(150,20,30,${.14 * heat})`); hg.addColorStop(1, `rgba(205,25,35,${.48 * heat})`);
+      hg.addColorStop(0, `rgba(150,20,30,${Math.min(1, .14 * heat * k)})`); hg.addColorStop(1, `rgba(205,25,35,${Math.min(1, .48 * heat * k)})`);
       ctx.fillStyle = hg; ctx.fillRect(0, 0, W, H);
     }
-    applyHeat(heat, p, last10, turn, now);
+    if (bp > .6 && prevBp <= .6) moteAcc += heat * 6;          // chispazo de brasas en cada golpe
+    prevBp = bp;
+    applyHeat(heat, last10, turn, now, bp);
     drawTop(heat, last10, dt, now);
 
     // 1) el fondo toma el color del último animal tocado
@@ -1972,9 +2014,9 @@ const BG = (() => {
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g; ctx.fillRect(0, H - fogH, W, fogH);
 
-    veil.style.height = (8 + 30 * p + 6 * turn) + '%';
-    veil.style.opacity = Math.min(.75, .12 + .55 * p + .2 * turn).toFixed(3);
-    veil.style.setProperty('--hot', hot.toFixed(3));
+    setVeil('height', (8 + 30 * p + 6 * turn).toFixed(0) + '%');           // en escalones: no repintar cada cuadro
+    setVeil('opacity', Math.min(.75, .12 + .55 * p + .2 * turn).toFixed(2));
+    setVeil('--hot', hot.toFixed(2));
 
     // 3) humo: más partículas, más rápido y más alto con la presión
     const rate = (calm ? .4 : 1) * (5 + 42 * p + 25 * turn) * (W / 900 + .4);
