@@ -46,6 +46,11 @@ label{display:block;font-size:13px;opacity:.7;margin:0 0 6px 4px}
 #plist .st{font-size:13px;opacity:.75}
 #plist .st.ok{color:#4ade80;opacity:1}
 #plist small{opacity:.6}
+#plist .pr{display:flex;align-items:center;gap:6px;flex:none}
+#plist .pa{border:none;border-radius:8px;padding:4px 7px;min-width:30px;height:28px;background:rgba(255,255,255,.12);color:#fff;font-size:13px;font-weight:700}
+#plist .pa.kick{background:rgba(230,57,70,.35)}
+#plist .pa.sure{background:#ffd166;color:#1b1640}
+#plist .pa.kick.sure{background:#e63946;color:#fff}
 #maxCtl{display:flex;align-items:center;justify-content:space-between;background:rgba(0,0,0,.2);border-radius:12px;padding:8px 10px;margin-bottom:14px}
 #maxCtl .step{display:flex;align-items:center;gap:12px}
 #maxCtl button{width:40px;height:40px;border-radius:10px;border:none;background:rgba(255,255,255,.15);color:#fff;font-size:22px;font-weight:700}
@@ -143,6 +148,9 @@ label{display:block;font-size:13px;opacity:.7;margin:0 0 6px 4px}
 .toast.bad{border-color:#e63946}
 .toast.good{border-color:#4ade80}
 .toast.out{opacity:0;transition:opacity .4s}
+#notes{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:5px;z-index:25;pointer-events:none;width:max-content;max-width:92vw}
+.note{background:rgba(20,15,45,.9);border:1px solid rgba(255,255,255,.18);padding:6px 12px;border-radius:999px;font-size:13px;font-weight:600;animation:tin .2s;box-shadow:0 6px 18px rgba(0,0,0,.35);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:92vw}
+.note.out{opacity:0;transition:opacity .4s}
 @keyframes tin{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
 .ov{position:fixed;inset:0;background:rgba(10,7,25,.82);display:none;align-items:center;justify-content:center;z-index:30;padding:20px}
 .ov.show{display:flex}
@@ -212,7 +220,9 @@ label{display:block;font-size:13px;opacity:.7;margin:0 0 6px 4px}
 .fit1 #turnTxt{font-size:18px}
 .fit1 #turnSub{font-size:12.5px}
 .fit1 .chip{padding:4px 9px;font-size:12px}
-.fit2 h1 span,.fit2 .sub,.fit2 .pick .desc,.fit2 .pick .beats button small,.fit2 #beatCtl .beats button small{display:none}
+.fit2 h1 span,.fit2 .sub{display:none}
+.fit2 .pick .desc{font-size:11.5px;margin-top:6px;line-height:1.3}
+.fit2 .pick .beats button small,.fit2 #beatCtl .beats button small{font-size:10px}
 .fit2 h1{font-size:28px}
 .fit2 .how{font-size:12px;max-height:5.6em;overflow-y:auto}
 .fit2 #codeBig{font-size:32px;letter-spacing:6px}
@@ -783,7 +793,7 @@ function createRoom(){
   peer.on('open', id => {
     myId = id;
     S = {code, max:4, phase:'lobby', players:[{id, name, ready:false, alive:true, host:true, connected:true}],
-         seq:[], turn:null, idx:0, unlocked:4, winner:null, busy:false, timerTotal:1, beat:0, mins:2, mode:'normal', rhythm:[], cur:[], turnNo:0, pub:false};
+         seq:[], turn:null, idx:0, unlocked:4, winner:null, busy:false, timerTotal:1, beat:0, mins:2, mode:'normal', rhythm:[], cur:[], turnNo:0, pub:false, leader:id};
     unbusy(); broadcast(); botLoop();
   });
   peer.on('connection', c => {
@@ -811,9 +821,10 @@ function joinRoom(){
   const to = setTimeout(() => { if (!joined) backToMenu('No se pudo conectar a la sala'); }, 12000);
   peer.on('open', id => {
     myId = id;
-    conn = peer.connect(PREFIX + code, {reliable:true});
+    const myConn = conn = peer.connect(PREFIX + code, {reliable:true});
     conn.on('open', () => conn.send({t:'join', name}));
     conn.on('data', msg => {
+      if (conn !== myConn) return;                         // ya salimos de esta sala: ignorar lo que llegue tarde
       if (!joined){ joined = true; clearTimeout(to); unbusy(); }
       onMessage(msg);
     });
@@ -877,46 +888,73 @@ function handle(id, msg){
       if (S.players.length >= S.max){ c && c.send({t:'reject', r:'La sala está llena'}); setTimeout(() => c && c.close(), 300); return; }
       if (p) return;
       S.players.push({id, name:String(msg.name || 'Jugador').slice(0,14), ready:false, alive:true, host:false, connected:true});
+      lobbyMsg(`🙌 ${S.players[S.players.length - 1].name} entró`);
       broadcast(); return;
     }
     case 'ready':
       if (S.phase === 'lobby' && p){ p.ready = !!msg.v; broadcast(); } return;
     case 'max':
-      if (id === myId && S.phase === 'lobby'){
+      if (id === S.leader && S.phase === 'lobby'){
         S.max = Math.min(MAX_P, Math.max(MIN_P, S.players.length - bots.size, msg.v|0));
         while (S.players.length > S.max && bots.size) botLeave([...bots.keys()].pop(), true);
         broadcast();
       } return;
     case 'pub':
-      if (id === myId && S.phase === 'lobby'){
+      if (id === S.leader && S.phase === 'lobby'){
         S.pub = !!msg.v;
         if (S.pub) nextBotAt = Date.now() + rnd(1500, 4000);
         else [...bots.keys()].forEach(b => setTimeout(() => botLeave(b), rnd(300, 2500)));
         broadcast();
       } return;
     case 'mode':
-      if (id === myId && S.phase === 'lobby'){ S.mode = msg.v === 'sync' ? 'sync' : 'normal'; broadcast(); }
+      if (id === S.leader && S.phase === 'lobby'){ S.mode = msg.v === 'sync' ? 'sync' : 'normal'; broadcast(); }
       return;
     case 'mins':
-      if (id === myId && S.phase === 'lobby'){ S.mins = Math.min(MAX_M, Math.max(MIN_M, msg.v|0)); broadcast(); }
+      if (id === S.leader && S.phase === 'lobby'){ S.mins = Math.min(MAX_M, Math.max(MIN_M, msg.v|0)); broadcast(); }
       return;
     case 'beat':
-      if (id === myId && S.phase === 'lobby'){ S.beat = Math.min(BEATS.length - 1, Math.max(0, msg.v|0)); broadcast(); }
+      if (id === S.leader && S.phase === 'lobby'){ S.beat = Math.min(BEATS.length - 1, Math.max(0, msg.v|0)); broadcast(); }
       return;
     case 'start':
-      if (id === myId && S.phase === 'lobby' && S.players.length >= MIN_P && S.players.every(x => x.ready)) startGame();
+      if (id === S.leader && S.phase === 'lobby' && S.players.length >= MIN_P && S.players.every(x => x.ready)) startGame();
       return;
+    case 'kick': {                                           // el anfitrión saca a alguien de la sala
+      const t = find(msg.v);
+      if (id !== S.leader || S.phase !== 'lobby' || !t || t.id === id || t.host) return;
+      if (bots.has(t.id)){ botLeave(t.id, false, 'kick'); return; }
+      const c = conns.get(t.id);
+      try{ c && c.send({t:'reject', r:'El anfitrión te sacó de la sala'}); }catch(e){}
+      conns.delete(t.id);                                    // ya no recibe más estados de la sala
+      setTimeout(() => { try{ c && c.close(); }catch(e){} }, 300);
+      S.players = S.players.filter(x => x.id !== t.id);
+      lobbyMsg(`🚪 ${t.name} fue expulsado`);
+      broadcast(); return;
+    }
+    case 'host': {                                           // pasar el mando de la sala a otro jugador
+      const t = find(msg.v);
+      if (id !== S.leader || S.phase !== 'lobby' || !t || t.id === id) return;
+      S.leader = t.id;
+      lobbyMsg(`👑 ${t.name} ahora es el anfitrión`);
+      if (bots.has(t.id)) bots.get(t.id).leadSince = Date.now();
+      broadcast(); return;
+    }
     case 'tap':
       processTap(id, msg.a|0, msg.dt); return;
     case 'lobby':
-      if (id === myId && S.phase === 'over') toLobby(); return;
+      if (id === S.leader && S.phase === 'over') toLobby(); return;
   }
 }
 function dropPlayer(id){
   if (!S) return;
   const p = find(id); if (!p) return;
-  if (S.phase === 'lobby'){ S.players = S.players.filter(x => x.id !== id); broadcast(); return; }
+  if (S.phase === 'lobby'){
+    S.players = S.players.filter(x => x.id !== id);
+    if (S.leader === id) reassignLeader();
+    lobbyMsg(`👋 ${p.name} salió`);
+    broadcast(); return;
+  }
   p.connected = false;
+  if (S.leader === id) reassignLeader();
   if (S.phase === 'game' && p.alive){
     p.alive = false;                      // ya no recibe turnos
     sendFx({kind:'left', name:p.name});
@@ -929,6 +967,9 @@ function startGame(){
   S.phase = 'game'; S.seq = []; S.idx = 0; S.unlocked = 4; S.winner = null; S.ended = false; S.rhythm = []; S.cur = [];
   S.players.forEach(p => { p.alive = true; p.score = 0; p.hits = 0; p.fails = 0; p.turns = 0; p.best = 0; });
   gameEnd = 0;
+  bots.forEach((b, id) => {                       // muy de vez en cuando alguien se desconecta a mitad de partida
+    if (id !== myId && Math.random() < .03) setTimeout(() => botQuitGame(id), rnd(15000, S.mins * 60000 - 5000));
+  });
   sendFx({kind:'start', beat:S.beat});
   const first = S.players[Math.floor(Math.random() * S.players.length)].id;
   S.busy = true; S.turn = first; broadcast();
@@ -1041,10 +1082,13 @@ function toLobby(){
   if (S.max < S.players.length) S.max = S.players.length;
   broadcast();
   bots.forEach((b, id) => {
-    if (Math.random() < .12) setTimeout(() => botLeave(id), rnd(2000, 9000));   // algunos se van después de jugar
-    else botReadyLater(id, 2500, 9000);
+    if (id === myId) return;
+    lobbyHumor(b); b.peek = false;
+    if (Math.random() < .14) setTimeout(() => botLeave(id), rnd(2000, 12000));  // algunos se van después de jugar
+    else if (b.afk){ if (b.afkWake) botReadyLater(id, b.afkWake, b.afkWake + 5000); }
+    else botReadyLater(id, 2500, Math.random() < .2 ? 20000 : 9000);
   });
-  nextBotAt = Date.now() + rnd(4000, 10000);
+  nextBotAt = Date.now() + rnd(4000, 12000);
 }
 
 // ---------- sala pública: jugadores de relleno (solo el anfitrión los maneja) ----------
@@ -1132,14 +1176,32 @@ function makeProfile(){
     fav: Math.floor(Math.random() * 4),                 // animal favorito para agregar
   };
 }
+// Comportamiento en la sala de espera, como gente real:
+//  · llegan a ratos: a veces varios de golpe (grupo de amigos), a veces nadie por un buen rato
+//  · cada uno tarda distinto en darle a "listo"; algunos se distraen y no le dan, o lo quitan y lo vuelven a poner
+//  · si la partida no arranca, se aburren y se van (cada uno con su paciencia); alguno entra, mira y se va
+//  · después de jugar algunos se van; muy de vez en cuando alguno se desconecta en plena partida
+let botBurst = 0;
+function lobbyMsg(txt){ sendFx({kind:'lobbymsg', txt}); }
+function lobbyHumor(b){
+  b.since = Date.now();
+  b.patience = rnd(35000, 120000) * (Math.random() < .2 ? .5 : 1);   // cuánto aguanta esperando
+  b.afk = Math.random() < .09;                                       // se distrajo: no le da a listo
+  b.afkWake = b.afk && Math.random() < .5 ? rnd(20000, 60000) : 0;   // ...o le da tarde
+  b.peek = Math.random() < .05;                                      // entra, mira y se va
+}
 function botJoin(){
   const used = new Set(S.players.map(p => p.name.toLowerCase()));
   const name = fillName(used);
-  const id = fakeId();
-  bots.set(id, makeProfile());
+  const id = fakeId(), b = makeProfile();
+  lobbyHumor(b);
+  bots.set(id, b);
   S.players.push({id, name, ready:false, alive:true, host:false, connected:true});
+  lobbyMsg(`🙌 ${name} entró`);
   broadcast();
-  botReadyLater(id, 1500, 7000);
+  if (b.peek) setTimeout(() => botLeave(id), rnd(3000, 11000));
+  else if (b.afk){ if (b.afkWake) botReadyLater(id, b.afkWake, b.afkWake + 5000); }
+  else botReadyLater(id, Math.random() < .15 ? 7000 : 1200, Math.random() < .15 ? 18000 : 6500);
 }
 function botReadyLater(id, a, b){
   setTimeout(() => {
@@ -1148,20 +1210,57 @@ function botReadyLater(id, a, b){
     p.ready = true; broadcast();
   }, rnd(a, b));
 }
-function botLeave(id, quiet){
+function botLeave(id, quiet, why){
   if (!S || !bots.has(id)) return;
-  if (S.phase !== 'lobby' || id === myId) return;      // nadie abandona en plena partida
+  if (S.phase !== 'lobby' || id === myId) return;      // nadie abandona en plena partida (eso va aparte)
+  const p = find(id);
   bots.delete(id);
-  S.players = S.players.filter(p => p.id !== id);
+  S.players = S.players.filter(x => x.id !== id);
+  if (S.leader === id) reassignLeader();
+  if (p && !quiet) lobbyMsg(why === 'kick' ? `🚪 ${p.name} fue expulsado` : `👋 ${p.name} salió`);
   if (!quiet) broadcast();
+}
+function reassignLeader(){
+  const h = S.players.find(p => p.connected !== false && !bots.has(p.id)) || S.players.find(p => p.host);
+  S.leader = h ? h.id : myId;
+}
+// se va en plena partida (muy rara vez)
+function botQuitGame(id){
+  if (!S || S.phase !== 'game' || S.ended || !bots.has(id)) return;
+  if (S.players.filter(x => x.alive).length <= 2) return;   // no deja la partida sin rivales
+  dropPlayer(id); bots.delete(id);
+}
+function scheduleNextBot(){
+  const r = Math.random();
+  if (botBurst > 0){ botBurst--; nextBotAt = Date.now() + rnd(250, 1600); return; }
+  if (r < .22){ botBurst = 1 + (Math.random() < .4 ? 1 : 0); nextBotAt = Date.now() + rnd(2000, 6000); }   // llega un grupo
+  else if (r < .45) nextBotAt = Date.now() + rnd(12000, 30000);                                           // nadie por un rato
+  else nextBotAt = Date.now() + rnd(3000, 10000);
 }
 function botLoop(){
   if (botLoopOn) return; botLoopOn = true;
   const tick = () => {
     if (!S || !isHost){ botLoopOn = false; bots.clear(); return; }
-    if (S.pub && S.phase === 'lobby' && S.players.length < S.max && Date.now() >= nextBotAt){
-      botJoin();
-      nextBotAt = Date.now() + rnd(2500, 9000);
+    const now = Date.now();
+    if (S.phase === 'lobby'){
+      if (S.pub && S.players.length < S.max && now >= nextBotAt){ botJoin(); scheduleNextBot(); }
+      bots.forEach((b, id) => {
+        if (id === myId) return;
+        const p = find(id); if (!p) return;
+        if (now - b.since > b.patience){                       // se aburrió de esperar
+          if (Math.random() < .6) botLeave(id); else b.patience += rnd(15000, 40000);
+          return;
+        }
+        if (p.ready && Math.random() < .0012){                 // le dio sin querer a "ya no estoy listo"
+          p.ready = false; broadcast(); botReadyLater(id, 1500, 6000);
+        }
+      });
+      // si un jugador de relleno quedó de anfitrión, inicia cuando todos están listos
+      const lb = bots.get(S.leader);
+      if (lb && S.leader !== myId && S.players.length >= MIN_P && S.players.every(x => x.ready)){
+        if (!lb.startAt) lb.startAt = now + rnd(2500, 8000);
+        else if (now >= lb.startAt){ lb.startAt = 0; startGame(); }
+      } else if (lb) lb.startAt = 0;
     }
     setTimeout(tick, 700);
   };
@@ -1221,54 +1320,82 @@ function onState(s){
   if (s.phase === 'lobby') renderLobby();
   else renderGame(prev);
 }
+// botones de expulsar / pasar anfitrión: hay que tocarlos dos veces (evita toques sin querer)
+// avisos pequeños de la sala ("X entró", "X salió") abajo de la pantalla, sin tapar nada
+function lobbyNote(txt){
+  let box = $('#notes'); if (!box){ box = document.createElement('div'); box.id = 'notes'; document.body.appendChild(box); }
+  const n = document.createElement('div'); n.className = 'note'; n.textContent = txt; box.appendChild(n);
+  while (box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => { n.classList.add('out'); setTimeout(() => n.remove(), 400); }, 2600);
+}
+let pendingAct = null;
+function confirmTap(b, fn){
+  const k = b.dataset.a + ':' + b.dataset.id;
+  if (pendingAct && pendingAct.k === k && Date.now() < pendingAct.until){ pendingAct = null; fn(); return; }
+  pendingAct = {k, until: Date.now() + 3000};
+  markPending();
+  setTimeout(() => { if (pendingAct && pendingAct.k === k && Date.now() >= pendingAct.until){ pendingAct = null; markPending(); } }, 3100);
+}
+function markPending(){
+  document.querySelectorAll('#plist .pa').forEach(b => {
+    const on = pendingAct && pendingAct.k === b.dataset.a + ':' + b.dataset.id && Date.now() < pendingAct.until;
+    b.classList.toggle('sure', !!on);
+    b.textContent = on ? (b.dataset.a === 'kick' ? '¿Sacar?' : '¿Dar 👑?') : (b.dataset.a === 'kick' ? '✕' : '👑');
+  });
+}
 function renderLobby(){
+  const lead = V.leader === myId;
   show('lobby');
-  $('#lobby>.card').classList.toggle('guest', !isHost);
+  $('#lobby>.card').classList.toggle('guest', !lead);
   $('#codeBig').textContent = V.code;
   const list = $('#plist'); list.innerHTML = '';
   V.players.forEach(p => {
     const li = document.createElement('li');
-    li.innerHTML = `<span>${p.host ? '👑 ' : ''}${esc(p.name)}${p.id === myId ? ' <small>(tú)</small>' : ''}</span>
-      <span class="st ${p.ready ? 'ok' : ''}">${p.ready ? '✅ Listo' : '⏳ No listo'}</span>`;
+    const canAct = lead && p.id !== myId;
+    li.innerHTML = `<span>${p.id === V.leader ? '👑 ' : ''}${esc(p.name)}${p.id === myId ? ' <small>(tú)</small>' : ''}</span>
+      <span class="pr"><span class="st ${p.ready ? 'ok' : ''}">${p.ready ? '✅ Listo' : '⏳ No listo'}</span>${canAct
+        ? `<button class="pa" data-a="host" data-id="${p.id}" title="Hacer anfitrión">👑</button>${p.host ? '' : `<button class="pa kick" data-a="kick" data-id="${p.id}" title="Expulsar">✕</button>`}` : ''}</span>`;
     list.appendChild(li);
   });
+  list.querySelectorAll('.pa').forEach(b => b.onclick = () => confirmTap(b, () => act({t:b.dataset.a, v:b.dataset.id})));
+  markPending();
   for (let i = V.players.length; i < V.max; i++){
     const li = document.createElement('li'); li.className = 'empty'; li.textContent = 'Lugar libre'; list.appendChild(li);
   }
   $('#count').textContent = `${V.players.length}/${V.max}`;
   $('#maxVal').textContent = V.max;
-  $('#maxCtl').style.display = isHost ? 'flex' : 'none';
-  $('#maxMinus').disabled = V.max <= Math.max(MIN_P, V.players.length - (isHost ? bots.size : 0));
+  $('#maxCtl').style.display = lead ? 'flex' : 'none';
+  $('#maxMinus').disabled = V.max <= Math.max(MIN_P, isHost ? V.players.length - bots.size : MIN_P);
   $('#maxPlus').disabled = V.max >= MAX_P;
   const vp = V.pub ? '1' : '0';
-  $('#pubWho').textContent = isHost ? '(tú eliges)' : '(elige el anfitrión)';
+  $('#pubWho').textContent = lead ? '(tú eliges)' : '(elige el anfitrión)';
   $('#pubCtl .beats').querySelectorAll('button').forEach(b => {
     b.classList.toggle('sel', b.dataset.p === vp);
-    b.disabled = !isHost;
+    b.disabled = !lead;
     b.onclick = () => act({t:'pub', v:b.dataset.p === '1'});
   });
   $('#pubDesc').textContent = V.pub
     ? 'Sala abierta: pueden entrar jugadores que estén buscando partida. Tus amigos igual entran con el código.'
     : 'Solo entra quien tenga el código de la sala.';
   const vm = V.mode === 'sync' ? 'sync' : 'normal';
-  $('#modeWho').textContent = isHost ? '(tú eliges)' : '(elige el anfitrión)';
+  $('#modeWho').textContent = lead ? '(tú eliges)' : '(elige el anfitrión)';
   $('#modeCtl .beats').querySelectorAll('button').forEach(b => {
     b.classList.toggle('sel', b.dataset.m === vm);
-    b.disabled = !isHost;
+    b.disabled = !lead;
     b.onclick = () => act({t:'mode', v:b.dataset.m});
   });
   $('#modeDesc').textContent = vm === 'sync'
     ? 'Debes repetir la cadena con el mismo ritmo con que la tocó el anterior. Si te adelantas o te atrasas, pierdes. Tocar justo a tiempo da +1 extra.'
     : 'Repite la cadena en orden a tu propio ritmo y agrega un animal.';
   $('#roundVal').textContent = V.mins + ' min';
-  $('#roundWho').textContent = isHost ? '' : '(elige el anfitrión)';
-  $('#roundMinus').style.visibility = $('#roundPlus').style.visibility = isHost ? 'visible' : 'hidden';
+  $('#roundWho').textContent = lead ? '' : '(elige el anfitrión)';
+  $('#roundMinus').style.visibility = $('#roundPlus').style.visibility = lead ? 'visible' : 'hidden';
   $('#roundMinus').disabled = V.mins <= MIN_M;
   $('#roundPlus').disabled = V.mins >= MAX_M;
   const vb = V.beat || 0;
-  $('#beatWho').textContent = isHost ? '(tú eliges)' : '(elige el anfitrión)';
+  $('#beatWho').textContent = lead ? '(tú eliges)' : '(elige el anfitrión)';
   $('#beatCtl .beats').innerHTML = BEATS.map((b, i) =>
-    `<button data-b="${i}" class="${i === vb ? 'sel' : ''}" ${isHost ? '' : 'disabled'}>${b.icon} ${b.name}<small>${b.bpm} bpm</small></button>`).join('');
+    `<button data-b="${i}" class="${i === vb ? 'sel' : ''}" ${lead ? '' : 'disabled'}>${b.icon} ${b.name}<small>${b.bpm} bpm</small></button>`).join('');
   $('#beatCtl .beats').querySelectorAll('button').forEach(b => b.onclick = () => {
     const i = +b.dataset.b; act({t:'beat', v:i}); musicStart(i, 0, 4); updateMusicBtns();
   });
@@ -1279,11 +1406,11 @@ function renderLobby(){
   rb.className = 'btn ' + (me && me.ready ? 'ghost' : 'green');
   const allReady = V.players.every(p => p.ready);
   const enough = V.players.length >= MIN_P;
-  $('#btnStart').style.display = isHost ? 'block' : 'none';
+  $('#btnStart').style.display = lead ? 'block' : 'none';
   $('#btnStart').disabled = !(allReady && enough);
   $('#startHint').textContent = !enough ? 'Se necesitan al menos 2 jugadores. ¡Comparte el código!'
     : !allReady ? 'Esperando a que todos estén listos…'
-    : isHost ? '¡Todo listo! Puedes iniciar.' : 'Esperando a que el anfitrión inicie…';
+    : lead ? '¡Todo listo! Puedes iniciar.' : 'Esperando a que el anfitrión inicie…';
 }
 
 let builtCount = 0;
@@ -1430,6 +1557,8 @@ function onFx(fx){
   } else if (fx.kind === 'unlock'){
     toast(`🔥 ¡Más intensidad! Ahora hay ${fx.n} animales`, 'good', 2000);
     [523, 659, 784].forEach((f, k) => setTimeout(() => beep(f, .12, 'triangle'), k * 110));
+  } else if (fx.kind === 'lobbymsg'){
+    if (V && V.phase === 'lobby') lobbyNote(fx.txt);
   } else if (fx.kind === 'results'){
     endCinematic(() => showResults(fx));
   } else if (fx.kind === 'start'){
