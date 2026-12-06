@@ -487,17 +487,18 @@ function buildGrid(n){
 }
 function layoutGrid(){
   const g = $('#grid'); const n = builtCount || 4;
+  // Siempre 2 filas: los animales nunca cambian de lugar y cada par nuevo aparece en una columna a la derecha.
+  const c = Math.ceil(n / 2);
+  g.style.gridTemplateColumns = `repeat(${c},1fr)`;
+  g.style.gridTemplateRows = 'repeat(2,1fr)';
+  tiles.forEach((t, i) => {
+    t.style.gridColumn = i < 4 ? (i % 2) + 1 : Math.floor(i / 2) + 1;
+    t.style.gridRow = i < 4 ? Math.floor(i / 2) + 1 : (i % 2) + 1;
+  });
   const W = g.clientWidth, H = g.clientHeight, gap = 10;
   if (!W || !H) return;
-  let best = null;
-  for (let c = 2; c <= 5; c++){
-    const r = Math.ceil(n / c);
-    const s = Math.min((W - gap*(c-1)) / c, (H - gap*(r-1)) / r);
-    if (!best || s > best.s + 1) best = {c, r, s};
-  }
-  g.style.gridTemplateColumns = `repeat(${best.c},1fr)`;
-  g.style.gridTemplateRows = `repeat(${best.r},1fr)`;
-  g.style.setProperty('--fs', Math.max(26, Math.min(best.s * .42, 120)) + 'px');
+  const s = Math.min((W - gap*(c-1)) / c, (H - gap) / 2);
+  g.style.setProperty('--fs', Math.max(24, Math.min(s * .5, 120)) + 'px');
 }
 addEventListener('resize', layoutGrid);
 
