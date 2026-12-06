@@ -88,6 +88,17 @@ label{display:block;font-size:13px;opacity:.7;margin:0 0 6px 4px}
 .ov .big{font-size:64px}
 .ov h2{font-size:28px;margin:6px 0}
 .ov p{opacity:.8;margin-bottom:16px}
+#overOv .card{max-height:92vh;overflow-y:auto}
+#results{width:100%;border-collapse:collapse;margin:0 0 18px;font-size:14px;text-align:left}
+#results th{font-size:11px;text-transform:uppercase;letter-spacing:.5px;opacity:.6;font-weight:600;padding:0 6px 6px}
+#results td{padding:9px 6px;border-top:1px solid rgba(255,255,255,.1);vertical-align:middle}
+#results td:first-child{font-size:18px;width:34px;text-align:center}
+#results td:nth-child(3){text-align:center;font-weight:800;color:#ffd166}
+#results th:nth-child(3){text-align:center}
+#results td small{display:block;opacity:.6;font-size:11.5px}
+#results tr.me td{background:rgba(255,209,102,.12)}
+#results tr.me td:first-child{border-radius:10px 0 0 10px}
+#results tr.me td:last-child{border-radius:0 10px 10px 0}
 #busy .spin{width:44px;height:44px;border:5px solid rgba(255,255,255,.2);border-top-color:#ffd166;border-radius:50%;animation:sp 1s linear infinite;margin:0 auto 14px}
 @keyframes sp{to{transform:rotate(360deg)}}
 </style>
@@ -146,11 +157,11 @@ label{display:block;font-size:13px;opacity:.7;margin:0 0 6px 4px}
 <div id="toasts"></div>
 
 <div id="overOv" class="ov"><div class="card">
-  <div class="big">🏆</div>
+  <div class="big" id="winIcon">🏆</div>
   <h2 id="winTxt">¡Ganaste!</h2>
   <p id="winSub"></p>
+  <table id="results"><thead><tr><th>#</th><th>Jugador</th><th>Aciertos</th><th>Cayó en</th></tr></thead><tbody></tbody></table>
   <button id="btnBackLobby" class="btn">Volver a la sala</button>
-  <p id="waitHost" style="margin:12px 0 0">Esperando al anfitrión…</p>
   <button id="btnLeave2" class="btn ghost mt">Salir</button>
 </div></div>
 
@@ -362,7 +373,7 @@ function dropPlayer(id){
 }
 function startGame(){
   S.phase = 'game'; S.seq = []; S.idx = 0; S.unlocked = 4; S.winner = null;
-  S.players.forEach(p => { p.alive = true; });
+  S.players.forEach(p => { p.alive = true; p.hits = 0; p.adds = 0; p.place = null; p.outAt = null; p.reason = null; });
   sendFx({kind:'start'});
   const first = S.players[Math.floor(Math.random() * S.players.length)].id;
   S.busy = true; S.turn = first; broadcast();
@@ -381,9 +392,10 @@ function startTurn(pid){
 function processTap(id, a){
   if (S.phase !== 'game' || S.busy || id !== S.turn) return;
   if (a < 0 || a >= S.unlocked) return;
+  const tp = find(id);
   if (S.idx < S.seq.length){
     if (S.seq[S.idx] === a){
-      S.idx++;
+      S.idx++; tp.hits++;
       sendFx({kind:'tap', a, ok:true, by:id});
       setTimer(S.idx === S.seq.length ? tapMs() + 600 : tapMs());
       broadcast();
@@ -392,7 +404,7 @@ function processTap(id, a){
       eliminate(id, 'se equivocó');
     }
   } else {
-    S.seq.push(a); S.idx++; clearTimer(); S.busy = true;
+    S.seq.push(a); S.idx++; clearTimer(); S.busy = true; tp.hits++; tp.adds++;
     sendFx({kind:'tap', a, ok:true, by:id, added:true});
     const L = S.seq.length;
     const target = L >= 15 ? 10 : L >= 10 ? 8 : L >= 5 ? 6 : 4;
@@ -403,16 +415,20 @@ function processTap(id, a){
 }
 function eliminate(id, reason){
   const p = find(id); if (!p || !p.alive) return;
-  p.alive = false;
+  p.place = S.players.filter(x => x.alive).length;
+  p.alive = false; p.outAt = S.seq.length; p.reason = reason;
   const wasTurn = S.turn === id;
   sendFx({kind:'elim', id, name:p.name, reason});
   const alive = S.players.filter(x => x.alive);
   if (alive.length <= 1){
     clearTimer();
-    S.phase = 'over'; S.turn = null; S.busy = false;
-    S.winner = alive[0] ? alive[0].id : null;
-    S.winnerName = alive[0] ? alive[0].name : '';
-    broadcast(); return;
+    if (alive[0]) alive[0].place = 1;
+    const results = S.players.slice().sort((x, y) => x.place - y.place)
+      .map(x => ({id:x.id, name:x.name, place:x.place, hits:x.hits, adds:x.adds, outAt:x.outAt, reason:x.reason}));
+    S.turn = null;
+    sendFx({kind:'results', results, seqLen:S.seq.length});
+    setTimeout(() => { if (S && S.phase === 'game') toLobby(); }, 1400);
+    S.busy = true; broadcast(); return;
   }
   if (wasTurn){
     clearTimer(); S.busy = true; broadcast();
@@ -433,7 +449,7 @@ function onState(s){
   V = s;
   localDeadline = performance.now() + (s.timerMs || 0);
   localTotal = s.timerTotal || 1;
-  if (s.phase === 'lobby'){ $('#overOv').classList.remove('show'); renderLobby(); }
+  if (s.phase === 'lobby') renderLobby();
   else renderGame(prev);
 }
 function renderLobby(){
@@ -532,7 +548,10 @@ function onFx(fx){
   } else if (fx.kind === 'unlock'){
     toast(`🔥 ¡Más intensidad! Ahora hay ${fx.n} animales`, 'good', 2000);
     [523, 659, 784].forEach((f, k) => setTimeout(() => beep(f, .12, 'triangle'), k * 110));
+  } else if (fx.kind === 'results'){
+    setTimeout(() => showResults(fx), 1000);
   } else if (fx.kind === 'start'){
+    $('#overOv').classList.remove('show');
     toast('¡Comienza la partida!', 'good', 1100);
     [392, 523].forEach((f, k) => setTimeout(() => beep(f, .15, 'triangle'), k * 140));
     requestWake();
@@ -564,18 +583,21 @@ function renderGame(prev){
   $('#turnTxt').textContent = txt; $('#turnSub').textContent = sub;
   $('#strip').innerHTML = V.players.map(p =>
     `<span class="chip ${p.id === V.turn ? 'turn' : ''} ${p.alive ? '' : 'dead'}">${p.alive ? '' : '💀 '}${esc(p.name)}${p.id === myId ? ' (tú)' : ''}</span>`).join('');
-  const ov = $('#overOv');
-  if (V.phase === 'over'){
-    const won = V.winner === myId;
-    $('#winTxt').textContent = won ? '¡Ganaste!' : V.winnerName ? `¡Ganó ${V.winnerName}!` : 'Fin de la partida';
-    $('#winSub').textContent = `Cadena final: ${V.seqLen} animales`;
-    $('#btnBackLobby').style.display = isHost ? 'block' : 'none';
-    $('#waitHost').style.display = isHost ? 'none' : 'block';
-    if (!ov.classList.contains('show')){
-      ov.classList.add('show');
-      if (won) [523, 659, 784, 1046].forEach((f, k) => setTimeout(() => beep(f, .18, 'triangle'), k * 130));
-    }
-  } else ov.classList.remove('show');
+}
+const MEDALS = ['🥇', '🥈', '🥉'];
+function showResults(fx){
+  const rs = fx.results, win = rs.find(r => r.place === 1), mine = rs.find(r => r.id === myId);
+  const won = win && win.id === myId;
+  $('#winIcon').textContent = won ? '🏆' : mine && mine.place <= 3 ? MEDALS[mine.place - 1] : '🎮';
+  $('#winTxt').textContent = won ? '¡Ganaste!' : win ? `¡Ganó ${win.name}!` : 'Fin de la partida';
+  $('#winSub').textContent = `Cadena final: ${fx.seqLen} animales` + (mine && !won ? ` · Quedaste en ${mine.place}.º lugar` : '');
+  $('#results tbody').innerHTML = rs.map(r => `<tr class="${r.id === myId ? 'me' : ''}">
+    <td>${MEDALS[r.place - 1] || r.place + '.º'}</td>
+    <td>${esc(r.name)}${r.id === myId ? ' (tú)' : ''}<small>${r.adds} animal${r.adds === 1 ? '' : 'es'} agregado${r.adds === 1 ? '' : 's'}</small></td>
+    <td>${r.hits}</td>
+    <td>${r.place === 1 ? '¡Ganador!' : `Cadena ${r.outAt}<small>${esc(r.reason || '')}</small>`}</td></tr>`).join('');
+  $('#overOv').classList.add('show');
+  if (won) [523, 659, 784, 1046].forEach((f, k) => setTimeout(() => beep(f, .18, 'triangle'), k * 130));
 }
 (function tick(){
   const f = $('#timerFill');
@@ -598,7 +620,7 @@ $('#btnReady').onclick = () => { const me = V && V.players.find(p => p.id === my
 $('#btnStart').onclick = () => act({t:'start'});
 $('#maxMinus').onclick = () => act({t:'max', v: V.max - 1});
 $('#maxPlus').onclick = () => act({t:'max', v: V.max + 1});
-$('#btnBackLobby').onclick = () => act({t:'lobby'});
+$('#btnBackLobby').onclick = () => $('#overOv').classList.remove('show');
 function leave(){
   if (isHost) conns.forEach(c => { try{ c.send({t:'closed'}); }catch(e){} });
   setTimeout(() => backToMenu(), isHost ? 150 : 0);
