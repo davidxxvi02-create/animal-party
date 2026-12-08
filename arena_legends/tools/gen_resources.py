@@ -6,7 +6,7 @@ import sys, os, json
 from PIL import Image
 
 ROOT = sys.argv[1] if len(sys.argv) > 1 else "."
-TARGET_HEIGHT = 128.0   # altura en pantalla (px de mundo) del personaje de pie
+TARGET_HEIGHT = 112.0   # altura en pantalla (px de mundo) del personaje de pie
 
 # ---------------------------------------------------------------- personajes
 # Animaciones derivadas: qué fotogramas de la hoja se usan para cada estado.

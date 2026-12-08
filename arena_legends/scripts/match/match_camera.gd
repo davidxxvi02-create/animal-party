@@ -3,8 +3,9 @@ extends Camera2D
 ## Cámara dinámica: encuadra a todos los luchadores vivos, con zoom suave,
 ## límites del escenario y temblor de pantalla.
 
-const MARGIN := Vector2(360, 260)
-const MAX_ZOOM := 1.0
+const MARGIN := Vector2(420, 300)
+## Zoom máximo relativo al encuadre de todo el escenario (1.0 = siempre todo el escenario).
+const MAX_ZOOM_REL := 1.2
 
 var bounds: Rect2
 var targets: Array[Fighter] = []
@@ -48,7 +49,8 @@ func _process(delta: float) -> void:
 			r = r.expand(p)
 	r = r.grow_individual(MARGIN.x, MARGIN.y, MARGIN.x, MARGIN.y * 0.7)
 	var vs := get_viewport_rect().size
-	var z := clampf(minf(vs.x / r.size.x, vs.y / r.size.y), _min_zoom(), MAX_ZOOM)
+	var zmin := _min_zoom()
+	var z := clampf(minf(vs.x / r.size.x, vs.y / r.size.y), zmin, zmin * MAX_ZOOM_REL)
 	zoom = zoom.lerp(Vector2(z, z), 1.0 - exp(-3.5 * delta))
 	var half := vs / zoom.x * 0.5
 	var c := r.get_center()

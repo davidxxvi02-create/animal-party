@@ -37,6 +37,12 @@ def glow_extract(img, box, gain=1.0):
     a = np.clip(diff.max(axis=2) * gain / 255.0 * 1.25, 0, 1)
     a = np.where(a < 0.06, 0, a)
     rgb = np.clip(diff / np.maximum(a[..., None], 1e-3), 0, 255)
+    # desvanecer hacia los bordes del recorte: sin "cajas" visibles con mezcla aditiva
+    h, w = a.shape
+    yy, xx = np.mgrid[0:h, 0:w]
+    edge = np.minimum.reduce([xx, w - 1 - xx, yy, h - 1 - yy]).astype(float)
+    a = a * np.clip(edge / (0.14 * min(h, w)), 0, 1)
+    a = np.where(a < 0.08, 0, a)
     out = np.dstack([rgb, a * 255]).astype(np.uint8)
     return Image.fromarray(out)
 

@@ -86,11 +86,17 @@ def anchor(cell):
         return cell.shape[1] // 2, cell.shape[0] - 1
     # centro del cuerpo: columnas más densas en píxeles opacos y OSCUROS (contorno/ropa)
     rgb = cell[:, :, :3].astype(int)
+    # píxeles del personaje (contorno/ropa oscura), no de los efectos luminosos
     dark = (a > 200) & (rgb.max(axis=2) < 140)
-    prof = ndimage.uniform_filter1d(dark.sum(axis=0).astype(float), 25)
+    if dark.sum() < 50:
+        return int(np.median(xs)), int(ys.max())
+    prof = ndimage.uniform_filter1d(dark.sum(axis=0).astype(float), 35)
     cx = int(np.argmax(prof))
-    feet = int(ys.max())
+    dys = np.nonzero(dark.any(axis=1))[0]
+    feet = int(dys.max())
     return cx, feet
+
+GROUND_ROWS = {"basic", "strong", "dodge"}
 
 def build(refdir, outdir, contact=None):
     os.makedirs(outdir, exist_ok=True)
@@ -100,7 +106,12 @@ def build(refdir, outdir, contact=None):
         frames_all = {}
         for an, cfg in anims.items():
             fr, cuts = cut_row(load(refdir, cfg["sheet"]), cfg)
-            frames_all[an] = [(f, anchor(f)) for f in fr]
+            anc = [anchor(f) for f in fr]
+            if an in GROUND_ROWS:
+                # todos los fotogramas de una fila de suelo comparten la línea del suelo
+                base = int(np.median([ay for _, ay in anc]))
+                anc = [(ax, base) for ax, _ in anc]
+            frames_all[an] = [(f, a) for f, a in zip(fr, anc)]
             print(ch, an, "cuts", cuts)
         # lienzo común por personaje
         L = max(ax for v in frames_all.values() for f, (ax, ay) in v)
@@ -118,7 +129,8 @@ def build(refdir, outdir, contact=None):
                 canvas = Image.new("RGBA", (W, H))
                 f = f.copy()
                 # el interior del personaje venía con alfa ~0.9: se vuelve opaco
-                f[:, :, 3] = np.clip(f[:, :, 3].astype(float) * 255.0 / 215.0, 0, 255).astype(np.uint8)
+                # (y se eliminan los halos tenues que dejan las hojas alrededor)
+                f[:, :, 3] = np.clip((f[:, :, 3].astype(float) - 28.0) * 255.0 / (215.0 - 28.0), 0, 255).astype(np.uint8)
                 canvas.paste(Image.fromarray(f), (L - ax, U - ay))
                 canvas.save(os.path.join(chdir, f"{an}_{i}.png"), optimize=True)
                 row.append(canvas)
