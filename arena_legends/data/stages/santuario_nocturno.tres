@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="StageData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/stage_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/stages/santuario_nocturno.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/stages/santuario_nocturno_thumb.png" id="3"]
+[ext_resource type="AudioStream" path="res://assets/music/battle.ogg" id="4"]
+
+[resource]
+script = ExtResource("1")
+id = &"santuario_nocturno"
+display_name = "Santuario Nocturno"
+background = ExtResource("2")
+thumbnail = ExtResource("3")
+world_width = 1800.0
+main_platform = Vector4(0.1, 0.9, 0.655, 0.8)
+soft_platforms = PackedVector3Array(0.1, 0.37, 0.4, 0.63, 0.9, 0.4, 0.4, 0.6, 0.53)
+spawn_points = PackedVector2Array(0.34, 0.535, 0.66, 0.535)
+music = ExtResource("4")
+particles_color = Color(1, 0.7, 0.9, 0.8)

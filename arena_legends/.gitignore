@@ -1,0 +1,7 @@
+# Godot 4
+.godot/
+*.translation
+export_credentials.cfg
+*.keystore
+*.jks
+android/build/

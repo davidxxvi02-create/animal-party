@@ -1,0 +1,82 @@
+[gd_resource type="Resource" script_class="CharacterData" load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/character_data.gd" id="1"]
+[ext_resource type="SpriteFrames" path="res://data/characters/lyra_frames.tres" id="2"]
+[ext_resource type="Script" path="res://scripts/data/move_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://assets/fx/spark.png" id="4"]
+[ext_resource type="Texture2D" path="res://assets/fx/orb_purple.png" id="5"]
+[ext_resource type="Texture2D" path="res://assets/fx/ring_purple.png" id="6"]
+[ext_resource type="Texture2D" path="res://assets/characters/lyra/portrait_full.png" id="7"]
+[ext_resource type="Texture2D" path="res://assets/characters/lyra/portrait_bust.png" id="8"]
+[ext_resource type="Texture2D" path="res://assets/characters/lyra/head.png" id="9"]
+
+[sub_resource type="Resource" id="move_basic"]
+script = ExtResource("3")
+anim = &"basic"
+startup = 9
+active = 2
+recovery = 12
+active_anim_frame = 5
+damage = 6.0
+base_knockback = 210.0
+knockback_growth = 2.5
+angle_deg = 30.0
+hitlag_frames = 3
+hitbox_offset = Vector2(70, -60)
+hitbox_size = Vector2(60, 60)
+lunge = Vector2(0, 0)
+swing_sfx = &"magic_cast"
+hit_sfx = &"magic_hit"
+hit_fx = ExtResource("4")
+hit_fx_scale = 0.9
+shake = 3.0
+projectile = true
+projectile_texture = ExtResource("5")
+projectile_speed = 720.0
+projectile_lifetime = 0.75
+projectile_scale = 0.65
+
+[sub_resource type="Resource" id="move_strong"]
+script = ExtResource("3")
+anim = &"strong"
+startup = 15
+active = 6
+recovery = 20
+active_anim_frame = 3
+damage = 14.0
+base_knockback = 450.0
+knockback_growth = 8.0
+angle_deg = 50.0
+hitlag_frames = 6
+hitbox_offset = Vector2(40, -62)
+hitbox_size = Vector2(190, 150)
+lunge = Vector2(0, 0)
+swing_sfx = &"magic_cast"
+hit_sfx = &"magic_hit"
+hit_fx = ExtResource("6")
+hit_fx_scale = 1.1
+shake = 10.0
+
+[resource]
+script = ExtResource("1")
+id = &"lyra"
+display_name = "Lyra"
+title = "La Hechicera"
+color = Color(0.72, 0.38, 1, 1)
+description = "Hechicera del vacío. Orbes mágicos a distancia y anillos de energía."
+frames = ExtResource("2")
+sprite_anchor = Vector2(198, 92)
+sprite_scale = 1.616
+portrait_full = ExtResource("7")
+portrait_bust = ExtResource("8")
+head = ExtResource("9")
+run_speed = 380.0
+air_speed = 380.0
+jump_velocity = 990.0
+double_jump_velocity = 950.0
+weight = 0.95
+basic = SubResource("move_basic")
+strong = SubResource("move_strong")
+stat_power = 4
+stat_speed = 3
+stat_range = 4

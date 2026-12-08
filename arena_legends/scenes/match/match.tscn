@@ -1,0 +1,162 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/match/match_arena.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/match/match_camera.gd" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/ui/touch_controls.tscn" id="4"]
+[ext_resource type="FontFile" path="res://assets/fonts/bangers.woff2" id="5"]
+[ext_resource type="Texture2D" path="res://assets/fx/spark.png" id="6"]
+
+[sub_resource type="CanvasItemMaterial" id="add"]
+blend_mode = 1
+
+[sub_resource type="Gradient" id="fade"]
+offsets = PackedFloat32Array(0, 0.15, 0.8, 1)
+colors = PackedColorArray(1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 0.8, 1, 1, 1, 0)
+
+[sub_resource type="StyleBoxFlat" id="pause_panel"]
+content_margin_left = 40.0
+content_margin_top = 28.0
+content_margin_right = 40.0
+content_margin_bottom = 32.0
+bg_color = Color(0.06, 0.08, 0.18, 0.95)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.45, 0.6, 1, 0.9)
+corner_radius_top_left = 18
+corner_radius_top_right = 18
+corner_radius_bottom_right = 18
+corner_radius_bottom_left = 18
+
+[node name="Match" type="Node2D"]
+script = ExtResource("1")
+
+[node name="Background" type="Sprite2D" parent="."]
+centered = false
+
+[node name="Ambient" type="CPUParticles2D" parent="."]
+material = SubResource("add")
+amount = 36
+lifetime = 12.0
+preprocess = 12.0
+texture = ExtResource("6")
+emission_shape = 3
+emission_rect_extents = Vector2(900, 20)
+direction = Vector2(0.15, 1)
+spread = 30.0
+gravity = Vector2(0, 0)
+initial_velocity_min = 35.0
+initial_velocity_max = 80.0
+angular_velocity_min = -40.0
+angular_velocity_max = 40.0
+scale_amount_min = 0.05
+scale_amount_max = 0.13
+color_ramp = SubResource("fade")
+
+[node name="Platforms" type="Node2D" parent="."]
+
+[node name="Projectiles" type="Node2D" parent="."]
+
+[node name="Fighters" type="Node2D" parent="."]
+
+[node name="FX" type="Node2D" parent="."]
+
+[node name="Camera" type="Camera2D" parent="."]
+script = ExtResource("2")
+
+[node name="HUD" parent="." instance=ExtResource("3")]
+
+[node name="TouchControls" parent="." instance=ExtResource("4")]
+
+[node name="Overlay" type="CanvasLayer" parent="."]
+process_mode = 3
+layer = 20
+
+[node name="Countdown" type="Label" parent="Overlay"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_colors/font_outline_color = Color(0.05, 0.05, 0.15, 1)
+theme_override_constants/outline_size = 22
+theme_override_fonts/font = ExtResource("5")
+theme_override_font_sizes/font_size = 160
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Banner" type="Label" parent="Overlay"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.82, 0.25, 1)
+theme_override_colors/font_outline_color = Color(0.3, 0.02, 0.02, 1)
+theme_override_constants/outline_size = 26
+theme_override_fonts/font = ExtResource("5")
+theme_override_font_sizes/font_size = 190
+text = "¡K.O.!"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="PauseMenu" type="Control" parent="Overlay"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Dim" type="ColorRect" parent="Overlay/PauseMenu"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0.05, 0.6)
+
+[node name="Panel" type="PanelContainer" parent="Overlay/PauseMenu"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -200.0
+offset_top = -180.0
+offset_right = 200.0
+offset_bottom = 180.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("pause_panel")
+
+[node name="VBox" type="VBoxContainer" parent="Overlay/PauseMenu/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Title" type="Label" parent="Overlay/PauseMenu/Panel/VBox"]
+layout_mode = 2
+theme_type_variation = &"TitleLabel"
+theme_override_font_sizes/font_size = 64
+text = "PAUSA"
+horizontal_alignment = 1
+
+[node name="Resume" type="Button" parent="Overlay/PauseMenu/Panel/VBox"]
+layout_mode = 2
+text = "Continuar"
+
+[node name="Restart" type="Button" parent="Overlay/PauseMenu/Panel/VBox"]
+layout_mode = 2
+text = "Reiniciar"
+
+[node name="Quit" type="Button" parent="Overlay/PauseMenu/Panel/VBox"]
+layout_mode = 2
+text = "Salir al menú"

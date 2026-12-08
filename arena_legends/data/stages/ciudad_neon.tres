@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="StageData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/stage_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/stages/ciudad_neon.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/stages/ciudad_neon_thumb.png" id="3"]
+[ext_resource type="AudioStream" path="res://assets/music/battle.ogg" id="4"]
+
+[resource]
+script = ExtResource("1")
+id = &"ciudad_neon"
+display_name = "Ciudad Neón"
+background = ExtResource("2")
+thumbnail = ExtResource("3")
+world_width = 1800.0
+main_platform = Vector4(0.09, 0.91, 0.6, 0.75)
+soft_platforms = PackedVector3Array(0.15, 0.39, 0.435, 0.61, 0.87, 0.435, 0.42, 0.58, 0.505)
+spawn_points = PackedVector2Array(0.336, 0.48, 0.664, 0.48)
+music = ExtResource("4")
+particles_color = Color(0.4, 0.9, 1, 0.7)

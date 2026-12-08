@@ -1,0 +1,81 @@
+[gd_resource type="Resource" script_class="CharacterData" load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/character_data.gd" id="1"]
+[ext_resource type="SpriteFrames" path="res://data/characters/drake_frames.tres" id="2"]
+[ext_resource type="Script" path="res://scripts/data/move_data.gd" id="3"]
+[ext_resource type="Texture2D" path="res://assets/fx/explosion.png" id="4"]
+[ext_resource type="Texture2D" path="res://assets/fx/flash_small.png" id="5"]
+[ext_resource type="Texture2D" path="res://assets/characters/drake/portrait_full.png" id="6"]
+[ext_resource type="Texture2D" path="res://assets/characters/drake/portrait_bust.png" id="7"]
+[ext_resource type="Texture2D" path="res://assets/characters/drake/head.png" id="8"]
+
+[sub_resource type="Resource" id="move_basic"]
+script = ExtResource("3")
+anim = &"basic"
+startup = 7
+active = 2
+recovery = 14
+active_anim_frame = 4
+damage = 5.0
+base_knockback = 190.0
+knockback_growth = 2.2
+angle_deg = 22.0
+hitlag_frames = 3
+hitbox_offset = Vector2(70, -60)
+hitbox_size = Vector2(60, 40)
+lunge = Vector2(0, 0)
+swing_sfx = &"gunshot"
+hit_sfx = &"hit_light"
+hit_fx = ExtResource("4")
+hit_fx_scale = 0.45
+shake = 3.0
+projectile = true
+projectile_texture = ExtResource("5")
+projectile_speed = 1150.0
+projectile_lifetime = 0.42
+projectile_scale = 0.9
+
+[sub_resource type="Resource" id="move_strong"]
+script = ExtResource("3")
+anim = &"strong"
+startup = 15
+active = 5
+recovery = 22
+active_anim_frame = 4
+damage = 15.0
+base_knockback = 460.0
+knockback_growth = 8.3
+angle_deg = 30.0
+hitlag_frames = 6
+hitbox_offset = Vector2(112, -58)
+hitbox_size = Vector2(180, 86)
+lunge = Vector2(-160, 0)
+swing_sfx = &"gunshot"
+hit_sfx = &"hit_heavy"
+hit_fx = ExtResource("4")
+hit_fx_scale = 1.0
+shake = 11.0
+
+[resource]
+script = ExtResource("1")
+id = &"drake"
+display_name = "Drake"
+title = "El Pistolero"
+color = Color(1, 0.7, 0.25, 1)
+description = "Pistolero del desierto. Dispara a distancia y remata con un escopetazo."
+frames = ExtResource("2")
+sprite_anchor = Vector2(102, 94)
+sprite_scale = 1.494
+portrait_full = ExtResource("6")
+portrait_bust = ExtResource("7")
+head = ExtResource("8")
+run_speed = 410.0
+air_speed = 380.0
+jump_velocity = 1000.0
+double_jump_velocity = 920.0
+weight = 1.0
+basic = SubResource("move_basic")
+strong = SubResource("move_strong")
+stat_power = 4
+stat_speed = 3
+stat_range = 5

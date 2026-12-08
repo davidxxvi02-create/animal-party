@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="StageData" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/stage_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/stages/bosque_encantado.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/stages/bosque_encantado_thumb.png" id="3"]
+[ext_resource type="AudioStream" path="res://assets/music/battle.ogg" id="4"]
+
+[resource]
+script = ExtResource("1")
+id = &"bosque_encantado"
+display_name = "Bosque Encantado"
+background = ExtResource("2")
+thumbnail = ExtResource("3")
+world_width = 1800.0
+main_platform = Vector4(0.155, 0.835, 0.655, 0.85)
+soft_platforms = PackedVector3Array(0.195, 0.395, 0.435, 0.605, 0.805, 0.435)
+spawn_points = PackedVector2Array(0.359, 0.535, 0.631, 0.535)
+music = ExtResource("4")
+particles_color = Color(0.5, 1, 0.8, 0.8)
