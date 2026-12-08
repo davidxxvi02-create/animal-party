@@ -25,6 +25,7 @@ const BUFFER_TIME := 0.12
 const RESPAWN_INVULN := 2.0
 const MAX_DAMAGE := 999.0
 
+const PROJECTILE_SCENE := "res://scenes/fighter/projectile.tscn"
 const LAYER_SOFT := 2
 const HURTBOX_MASK := 1 << 4   # capa 5: hurtboxes
 
@@ -372,7 +373,7 @@ func _on_active_start(m: MoveData) -> void:
 		velocity.x += m.lunge.x * facing
 		velocity.y += m.lunge.y
 	if m.projectile and match_ref:
-		var p := preload("res://scenes/fighter/projectile.tscn").instantiate() as Projectile
+		var p := (load(PROJECTILE_SCENE) as PackedScene).instantiate() as Projectile
 		var off := Vector2(m.hitbox_offset.x * facing, m.hitbox_offset.y)
 		p.setup(self, m, global_position + off, Vector2(m.projectile_speed * facing, 0))
 		match_ref.add_projectile(p)

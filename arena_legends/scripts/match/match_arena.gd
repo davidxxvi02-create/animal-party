@@ -3,7 +3,7 @@ extends Node2D
 ## Partida: construye el escenario desde StageData, crea los luchadores,
 ## gestiona cuenta atrás, golpes, KOs, reapariciones, pausa y final.
 
-const FIGHTER_SCENE := preload("res://scenes/fighter/fighter.tscn")
+const FIGHTER_SCENE_PATH := "res://scenes/fighter/fighter.tscn"
 const FX_EXPLOSION := preload("res://assets/fx/explosion.png")
 const FX_SPARK := preload("res://assets/fx/spark.png")
 const FX_RING := preload("res://assets/fx/ring_purple.png")
@@ -94,8 +94,9 @@ func _spawn_fighters() -> void:
 		test_p1 if test_p1 else Game.p1_character,
 		test_p2 if test_p2 else Game.p2_character,
 	]
+	var scene := load(FIGHTER_SCENE_PATH) as PackedScene
 	for i in 2:
-		var f := FIGHTER_SCENE.instantiate() as Fighter
+		var f := scene.instantiate() as Fighter
 		var ctrl: FighterController
 		if i == 0:
 			ctrl = HumanController.new(1, Game.show_touch)

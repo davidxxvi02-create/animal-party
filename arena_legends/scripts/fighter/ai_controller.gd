@@ -80,7 +80,7 @@ func _decide(f: Fighter) -> void:
 	var reach := f.data.basic.hitbox_offset.x + f.data.basic.hitbox_size.x * 0.5
 	var strong_reach := f.data.strong.hitbox_offset.x + f.data.strong.hitbox_size.x * 0.5
 	var facing_ok := signf(d.x) == f.facing or absf(d.x) < 10
-	var aggression := [0.0, 0.35, 0.6, 0.85][level]
+	var aggression: float = [0.0, 0.35, 0.6, 0.85][level]
 	# Esquivar ataques del rival cercanos
 	if target.is_attacking() and dist < 200 and randf() < [0.0, 0.12, 0.3, 0.55][level] and f.dodge_ready():
 		_plan_move = -signf(d.x) if randf() < 0.5 else signf(d.x)
