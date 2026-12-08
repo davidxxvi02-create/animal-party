@@ -21,7 +21,7 @@ jobs:
 
       - name: Instalar PyTorch (CPU) y spandrel
         run: |
-          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q torch torchvision --index-url https://download.pytorch.org/whl/cpu
           pip install -q spandrel pillow numpy scipy
 
       - name: Descargar modelo Real-ESRGAN anime
