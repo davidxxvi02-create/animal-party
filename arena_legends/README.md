@@ -74,6 +74,10 @@ python3 tools/gen_audio.py assets                              # efectos y músi
 python3 tools/gen_resources.py .                               # .tres (frames, personajes, escenarios)
 ```
 
+Después, el workflow *Arena Legends - Mejorar assets con IA* (Real-ESRGAN anime x4, en GitHub
+Actions) escala fotogramas y fondos y los publica en la rama `ci-mejora`; se copian a `assets/`
+y se vuelve a ejecutar `gen_resources.py` (ejecutarlo solo sobre assets recién extraídos).
+
 Requiere `pip install pillow numpy scipy` y `ffmpeg`. Toda la geometría de los escenarios está
 en coordenadas normalizadas, así que se puede sustituir un fondo por una versión en alta
 resolución (mismo encuadre) sin tocar código.
