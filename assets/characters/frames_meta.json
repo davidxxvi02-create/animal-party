@@ -1,0 +1,66 @@
+{
+ "kael": {
+  "size": [
+   490,
+   232
+  ],
+  "anchor": [
+   196,
+   192
+  ],
+  "anims": {
+   "basic": 6,
+   "strong": 5,
+   "jump": 6,
+   "dodge": 6
+  }
+ },
+ "rayo": {
+  "size": [
+   414,
+   230
+  ],
+  "anchor": [
+   210,
+   188
+  ],
+  "anims": {
+   "basic": 7,
+   "strong": 5,
+   "jump": 6,
+   "dodge": 5
+  }
+ },
+ "drake": {
+  "size": [
+   450,
+   232
+  ],
+  "anchor": [
+   202,
+   188
+  ],
+  "anims": {
+   "basic": 6,
+   "strong": 5,
+   "jump": 6,
+   "dodge": 6
+  }
+ },
+ "lyra": {
+  "size": [
+   744,
+   228
+  ],
+  "anchor": [
+   404,
+   184
+  ],
+  "anims": {
+   "basic": 7,
+   "strong": 5,
+   "jump": 6,
+   "dodge": 5
+  }
+ }
+}
