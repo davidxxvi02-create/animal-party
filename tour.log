@@ -1,0 +1,27 @@
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:360)
+OpenGL API 4.6 (Core Profile) Mesa 26.2.4-1ubuntu1~26.04.1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 22.1.2, 256 bits)
+
+TOUR: capturas en /home/runner/work/animal-party/animal-party/shots
+TOUR: captura 01_menu
+TOUR: captura 02_seleccion_personaje
+TOUR: captura 03_seleccion_escenario
+TOUR: captura 10_templo_celestial_a
+TOUR: captura 10_templo_celestial_b
+TOUR: captura 10_templo_celestial_c
+TOUR: captura 11_santuario_nocturno_a
+TOUR: captura 11_santuario_nocturno_b
+TOUR: captura 11_santuario_nocturno_c
+TOUR: captura 12_ciudad_neon_a
+TOUR: captura 12_ciudad_neon_b
+TOUR: captura 12_ciudad_neon_c
+TOUR: captura 13_bosque_encantado_a
+TOUR: captura 13_bosque_encantado_b
+TOUR: captura 13_bosque_encantado_c
+TOUR: captura 20_victoria
+TOUR: fin
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+     at: cleanup (core/object/object.cpp:2378)
+ERROR: 3 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:614)
