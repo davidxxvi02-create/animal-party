@@ -116,6 +116,9 @@ def build(refdir, outdir, contact=None):
             row = []
             for i, (f, (ax, ay)) in enumerate(v):
                 canvas = Image.new("RGBA", (W, H))
+                f = f.copy()
+                # el interior del personaje venía con alfa ~0.9: se vuelve opaco
+                f[:, :, 3] = np.clip(f[:, :, 3].astype(float) * 255.0 / 215.0, 0, 255).astype(np.uint8)
                 canvas.paste(Image.fromarray(f), (L - ax, U - ay))
                 canvas.save(os.path.join(chdir, f"{an}_{i}.png"), optimize=True)
                 row.append(canvas)
