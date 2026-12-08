@@ -23,7 +23,7 @@ extends Resource
 @export var jump_velocity: float = 1000.0
 @export var double_jump_velocity: float = 920.0
 @export var weight: float = 1.0
-@export var hurtbox_size: Vector2 = Vector2(54, 104)
+@export var hurtbox_size: Vector2 = Vector2(58, 114)
 
 @export_group("Ataques")
 @export var basic: MoveData

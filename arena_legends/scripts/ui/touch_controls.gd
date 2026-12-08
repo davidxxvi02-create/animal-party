@@ -30,7 +30,7 @@ func _ready() -> void:
 		var d: float = BUTTONS[b]["r"] * 2.0
 		t.size = Vector2(d, d)
 		t.pivot_offset = t.size * 0.5
-		t.modulate = Color(1, 1, 1, 0.82)
+		t.modulate = Color(1, 1, 1, 0.62)
 		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(t)
 		_btn_nodes[b] = t
@@ -115,4 +115,4 @@ func _update_stick(p: Vector2) -> void:
 func _set_pressed(b: StringName, on: bool) -> void:
 	var t: TextureRect = _btn_nodes[b]
 	t.scale = Vector2(0.88, 0.88) if on else Vector2.ONE
-	t.modulate = Color(1.3, 1.3, 1.5, 1.0) if on else Color(1, 1, 1, 0.82)
+	t.modulate = Color(1.3, 1.3, 1.5, 1.0) if on else Color(1, 1, 1, 0.62)

@@ -24,6 +24,7 @@ const COYOTE_TIME := 0.08
 const BUFFER_TIME := 0.12
 const RESPAWN_INVULN := 2.0
 const MAX_DAMAGE := 999.0
+const PLAYER_COLORS: Array[Color] = [Color(0.3, 0.75, 1.0), Color(1.0, 0.35, 0.35)]
 
 const PROJECTILE_SCENE := "res://scenes/fighter/projectile.tscn"
 const LAYER_SOFT := 2
@@ -102,7 +103,9 @@ func _apply_data() -> void:
 	(hurt_shape.shape as RectangleShape2D).size = data.hurtbox_size
 	hurt_shape.position = Vector2(0, -data.hurtbox_size.y * 0.5)
 	tag.text = ("P%d" % (player_index + 1)) if not (controller is AIController) else "CPU"
-	tag.add_theme_color_override("font_color", data.color.lightened(0.25))
+	var pc := PLAYER_COLORS[player_index % PLAYER_COLORS.size()]
+	tag.add_theme_color_override("font_color", pc.lightened(0.2))
+	(sprite.material as ShaderMaterial).set_shader_parameter(&"outline_color", Color(pc, 0.9))
 	_play(&"idle")
 
 

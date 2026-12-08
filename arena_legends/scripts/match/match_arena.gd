@@ -134,6 +134,22 @@ func closest_opponent(f: Fighter) -> Fighter:
 	return best
 
 
+# Empuje suave para que dos luchadores en el suelo no queden uno encima del otro.
+func _physics_process(delta: float) -> void:
+	for i in fighters.size():
+		for j in range(i + 1, fighters.size()):
+			var a := fighters[i]
+			var b := fighters[j]
+			if a.is_dead() or b.is_dead():
+				continue
+			var d := b.global_position - a.global_position
+			if absf(d.x) < 40.0 and absf(d.y) < 50.0:
+				var dir := signf(d.x) if d.x != 0.0 else (1.0 if i % 2 == 0 else -1.0)
+				var push := (40.0 - absf(d.x)) * 6.0 * delta
+				a.position.x -= dir * push
+				b.position.x += dir * push
+
+
 # ------------------------------------------------------------- flujo
 func _countdown() -> void:
 	running = false

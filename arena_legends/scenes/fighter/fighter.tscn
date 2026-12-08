@@ -16,6 +16,8 @@ size = Vector2(90, 70)
 shader = ExtResource("2")
 shader_parameter/flash = 0.0
 shader_parameter/flash_color = Color(1, 1, 1, 1)
+shader_parameter/outline_color = Color(0.3, 0.75, 1, 0.9)
+shader_parameter/outline_width = 1.6
 
 [node name="Fighter" type="CharacterBody2D"]
 collision_layer = 4

@@ -4,7 +4,7 @@ extends Camera2D
 ## límites del escenario y temblor de pantalla.
 
 const MARGIN := Vector2(360, 260)
-const MAX_ZOOM := 1.15
+const MAX_ZOOM := 1.0
 
 var bounds: Rect2
 var targets: Array[Fighter] = []
