@@ -58,3 +58,40 @@ jobs:
         with:
           name: ArenaLegends-apk
           path: builds/ArenaLegends.apk
+
+  prueba:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Descargar Godot
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          curl -fsSL -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip && sudo mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 /usr/local/bin/godot
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri mesa-utils > /dev/null
+
+      - name: Importar proyecto
+        run: timeout 600 godot --headless --path arena_legends --import > import.log 2>&1 || true
+
+      - name: Partidas de prueba CPU vs CPU con capturas
+        run: |
+          mkdir -p shots
+          timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" \
+            godot --path arena_legends --rendering-driver opengl3 --audio-driver Dummy --resolution 1280x720 \
+            -- --tour --touch --shots="$GITHUB_WORKSPACE/shots" 2>&1 | tee tour.log || true
+          echo "---- errores de script ----"
+          grep -nE "SCRIPT ERROR|ERROR:|Parse Error" tour.log || echo "ninguno"
+          ls -la shots
+
+      - name: Publicar capturas en la rama ci-capturas
+        run: |
+          cp tour.log shots/
+          cd shots
+          git init -q -b ci-capturas
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A && git commit -qm "Capturas de prueba ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" ci-capturas

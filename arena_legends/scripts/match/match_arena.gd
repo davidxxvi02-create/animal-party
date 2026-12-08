@@ -98,7 +98,9 @@ func _spawn_fighters() -> void:
 	for i in 2:
 		var f := scene.instantiate() as Fighter
 		var ctrl: FighterController
-		if i == 0:
+		if i == 0 and Game.demo:
+			ctrl = AIController.new(3)
+		elif i == 0:
 			ctrl = HumanController.new(1, Game.show_touch)
 		elif Game.p2_is_cpu:
 			ctrl = AIController.new(Game.cpu_level)

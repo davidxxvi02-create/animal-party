@@ -29,6 +29,7 @@ var stage: StageData
 var last_result := {}
 var show_touch := false      # se activa en móviles o con el argumento --touch
 var show_hitboxes := false   # F3 en partida
+var demo := false            # --demo / --tour: la CPU controla a los dos luchadores
 
 var touch := TouchState.new()
 
@@ -42,12 +43,16 @@ func _ready() -> void:
 	p1_character = characters[0]
 	p2_character = characters[1]
 	stage = stages[0]
-	show_touch = OS.has_feature("mobile") or "--touch" in OS.get_cmdline_user_args()
+	var args := OS.get_cmdline_user_args()
+	show_touch = OS.has_feature("mobile") or "--touch" in args
+	demo = "--demo" in args or "--tour" in args
 	_setup_input()
 	_setup_fade()
 	get_tree().quit_on_go_back = false
 	if OS.has_feature("mobile"):
 		DisplayServer.screen_set_keep_on(true)
+	if "--tour" in args:
+		_run_tour.call_deferred()
 
 
 func is_mobile() -> bool:
@@ -136,3 +141,51 @@ func _setup_input() -> void:
 	start.button_index = JOY_BUTTON_START
 	start.device = -1
 	InputMap.action_add_event("pause", start)
+
+
+# -------------------------------------------------------------- recorrido de prueba
+## `godot --path . -- --tour [--touch] [--shots=/ruta]`: recorre menús y una partida
+## CPU vs CPU en cada escenario, guarda capturas y se cierra. Para pruebas automáticas.
+func _run_tour() -> void:
+	var dir := "user://shots"
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--shots="):
+			dir = a.trim_prefix("--shots=")
+	DirAccess.make_dir_recursive_absolute(dir)
+	print("TOUR: capturas en ", ProjectSettings.globalize_path(dir))
+	await _wait(1.5)
+	await _shot(dir, "01_menu")
+	change_scene(CHARACTER_SELECT)
+	await _wait(1.5)
+	await _shot(dir, "02_seleccion_personaje")
+	change_scene(STAGE_SELECT)
+	await _wait(1.5)
+	await _shot(dir, "03_seleccion_escenario")
+	for i in stages.size():
+		stage = stages[i]
+		p1_character = characters[i]
+		p2_character = characters[(i + 1) % characters.size()]
+		change_scene(MATCH)
+		await _wait(1.2)
+		await _shot(dir, "1%d_%s_a" % [i, stage.id])
+		await _wait(5.0)
+		await _shot(dir, "1%d_%s_b" % [i, stage.id])
+		await _wait(7.0)
+		await _shot(dir, "1%d_%s_c" % [i, stage.id])
+	last_result = {}
+	change_scene(VICTORY)
+	await _wait(1.5)
+	await _shot(dir, "20_victoria")
+	print("TOUR: fin")
+	get_tree().quit()
+
+
+func _wait(t: float) -> void:
+	await get_tree().create_timer(t, true, false, true).timeout
+
+
+func _shot(dir: String, shot_name: String) -> void:
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	img.save_png(dir.path_join(shot_name + ".png"))
+	print("TOUR: captura ", shot_name)
